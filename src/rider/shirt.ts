@@ -29,11 +29,14 @@ function print(ctx: Ink, back: boolean) {
     ctx.fill(sidewall)
     ctx.clip(sidewall)
     ctx.fillStyle = '#07182a48'
+    // Apply the sidewall clip once for the complete ventilation pattern.
+    const mesh = new Path2D()
     for (let j = 0; j < 34; j++) {
       for (let i = 0; i < 19; i++) {
-        ctx.fillRect(135 + i * 9 + j % 2 * 4.5, 114 + j * 8, 3.3, 2.3)
+        mesh.rect(135 + i * 9 + j % 2 * 4.5, 114 + j * 8, 3.3, 2.3)
       }
     }
+    ctx.fill(mesh)
     ctx.restore()
   }
 

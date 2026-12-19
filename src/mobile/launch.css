@@ -1,0 +1,78 @@
+/* Use the home artwork already in the offline game while the first shaders
+   and rider textures load. The first render removes the whole layer. */
+#launch {
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: max(var(--safe-t),4vh) max(var(--safe-r),6vw) max(var(--safe-b),4vh) max(var(--safe-l),7vw);
+  background: #05182e;
+  pointer-events: none;
+}
+#launch .hero { z-index: -2 }
+#launch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg,#031427e0,#001f4399 31%,transparent 64%),linear-gradient(0deg,#041e3480,transparent 55%);
+}
+.rigging {
+  min-width: 0;
+  text-shadow: 0 2px 16px #06193250;
+  font-size: clamp(11px,1.1vw,18px);
+}
+.launch-status, .launch-conditions {
+  display: flex;
+  align-items: center;
+  font-size: .95em;
+  font-weight: 860;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--lime);
+  gap: 1em;
+}
+.launch-status span {
+  width: 7em;
+  height: .26em;
+  background: #ffffff30;
+  overflow: hidden;
+  transform: skew(-14deg);
+}
+.launch-status span::after {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 40%;
+  background: var(--lime);
+  animation: rigging 1.2s infinite ease-in-out alternate;
+}
+@keyframes rigging { to { transform: translateX(150%) } }
+@media (prefers-reduced-motion: reduce) {
+  .launch-status span::after { animation: none; width: 100% }
+}
+#launch-place {
+  height: 1.05em;
+  white-space: nowrap;
+  /* Draw the title on the very first paint, before any web fonts load. */
+  font: 950 min(9.2vw,18vh)/1.05 system-ui, sans-serif;
+  letter-spacing: -.055em;
+  text-transform: uppercase;
+  transform-origin: left center;
+  transform: skew(-10deg) scaleX(.66);
+  margin: .17em .05em .2em;
+}
+.launch-conditions { color: white; letter-spacing: .065em }
+.launch-conditions b { font-weight: 850 }
+.launch-conditions b + b { border-left: 1px solid #ffffff70; padding-left: 1em }
+.launch-conditions b:last-child { color: var(--lime) }
+#launch-lesson { margin-top: 1em; line-height: 1.4; max-width: min(42vw,29em); font-size: 1.1em }
+@media (max-aspect-ratio: 1/1) {
+  #launch { align-items: end; padding-bottom: max(calc(24px + var(--safe-b)),9vh) }
+  #launch .hero { background-position: 75% 50%; height: 73% }
+  #launch::before { background: linear-gradient(0deg,#05182e 27%,#05182ead 41%,transparent 65%) }
+  #launch-place { font-size: min(14.4vw,10vh) }
+  #launch-lesson { max-width: 80vw; font-size: 1.14em }
+}

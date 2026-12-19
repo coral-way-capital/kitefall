@@ -57,7 +57,9 @@ async function page(touch = true) {
 const advance = (p,ms=45) => p.evaluate(ms=>window.step(ms),ms)
 async function open(p,url = game) {
   await p.goto(url,{waitUntil:'domcontentloaded'})
+  await p.waitForFunction(()=>!document.getElementById('game').inert)
   await p.evaluate(()=>document.fonts.ready.then(()=>window.step(40)))
+  assert.equal(await p.isVisible('#launch'),false)
   await p.addStyleTag({content:'* {animation-duration:0s!important; transition:none!important}'})
 }
 
@@ -497,6 +499,48 @@ async function tutorial() {
   console.log('Camera hold, interruption, four guided tricks, replay, search and lesson links passed')
 }
 
+async function startup() {
+  const p = await page()
+  try {
+    // The platform can suspend decoding while a tab is backgrounded. A
+    // missing print must never strand a rider on the launch screen.
+    await p.addInitScript(()=>{
+      HTMLImageElement.prototype.decode = () => new Promise(()=>{})
+    })
+    await p.goto(url({play:'bar'}),{waitUntil:'domcontentloaded'})
+    await p.waitForSelector('#game[data-page=ride]')
+    await p.evaluate(()=>document.fonts.ready)
+    assert.equal(await p.isVisible('#launch'),true)
+    assert.equal(await p.textContent('#launch-hook'),'Hooked in')
+    assert.equal(await p.textContent('#launch-place'),'Taíba Lagoon')
+    assert.match(await p.textContent('#launch-lesson'),/Bar control/)
+    assert.equal(await p.textContent('#launch-size'),'10 m²')
+    for (const [width,height,t=0,s=0,b=0] of [sizes[0],sizes[1],sizes[2],sizes[3],sizes[14],sizes[15]]) {
+      await p.setViewportSize({width,height})
+      const inside = await p.evaluate(({t,s,b})=>{
+        for (const [k,n] of Object.entries({t,l:s,r:s,b})) {
+          document.documentElement.style.setProperty('--safe-'+k,n+'px')
+        }
+        const r = document.querySelector('.rigging').getBoundingClientRect()
+        const text = document.createRange()
+        text.selectNodeContents(document.getElementById('launch-place'))
+        const name = text.getBoundingClientRect()
+        return r.left >= s && r.right <= innerWidth-s && r.top >= t && r.bottom <= innerHeight-b &&
+          name.left >= s && name.right <= innerWidth-s && name.bottom <= document.querySelector('.launch-conditions').getBoundingClientRect().top
+      },{t,s,b})
+      assert.ok(inside, 'Rigging screen clipped at ' + width + ' × ' + height)
+      if (dest) await snap(p,'launch-'+width+'x'+height)
+    }
+    await advance(p)
+    assert.equal(await p.isVisible('#launch'),false)
+    assert.ok(Number(await p.textContent('#speed-no')) > 0)
+    assert.equal(await p.evaluate(()=>document.getElementById('game').inert),false)
+    console.log('Offline artwork fallback, launch layout and first playable frame passed')
+  } finally {
+    await p.close()
+  }
+}
+
 async function desktop() {
   const p = await page(false)
   await open(p,url({utm_source:'test'}))
@@ -509,6 +553,7 @@ async function desktop() {
 
 
 try {
+  await startup()
   if (!process.env.BAR_ONLY) {
     if (!process.env.MOBILE_QUICK) await layout()
     await desktop()

@@ -22,6 +22,7 @@ import { barResults } from './school/barResults'
 import { BarSchool } from './school/bar'
 import { LineReview } from './school/review'
 import { configureLayout, touchButton, touchOptions, touchPanel, changeTouch } from './mobile/preferences'
+import { prepareLesson, rigging } from './mobile/launch'
 import { RideScreen, fitKeyboard } from './mobile/screen'
 import { cameraHold, cameraPanel } from './mobile/cameras'
 import { replayShare } from './mobile/share'
@@ -64,7 +65,8 @@ type Location = { page: Page; dialogs: Dialog[] }
 
 installIcons()
 createMenu()
-void prepareInk()
+const artwork = prepareInk()
+const launch = el('launch')
 const settings = loadSettings()
 const records = loadRecords()
 const book = new Book(records,selectLesson)
@@ -451,6 +453,12 @@ function learn(index: number) {
 }
 
 function ride(mode: Mode, target?: Trick, stage?: FirstStep, school?: BarSchool) {
+  const unhook = mode === 'style' || target?.group === 'Freestyle'
+  if (!world && launch.hidden) {
+    const tip = unhook ? 'Keep the kite low and pop off a short edge.' :
+      school ? 'Sheet in just before releasing the edge.' : 'Load your edge and release to jump.'
+    rigging(settings.spot, settings.kiteSize, unhook, tip)
+  }
   if (!ensureWorld()) return
   circuit = undefined
   duel = undefined
@@ -472,7 +480,6 @@ function ride(mode: Mode, target?: Trick, stage?: FirstStep, school?: BarSchool)
   select(mode)
   page = 'ride'
   dialogs = []
-  const unhook = mode === 'style' || target?.group === 'Freestyle'
   sim.step(step, { unhook })
   recorder.record(frameOf(sim, { unhook }), null)
   hud.start(session, size, practice, guided, clinic)
@@ -1159,6 +1166,11 @@ function drawClip(dt: number, photo = false) {
 
 function frameLoop(now: number) {
   requestAnimationFrame(frameLoop)
+  // The browser presents the new canvas and removes its cover together.
+  if (!launch.hidden) {
+    launch.hidden = true
+    lastTime = now
+  }
   const dt = Math.max(0, Math.min(0.2, (now - lastTime) / 1000))
   lastTime = now
   controls.pollPad(gamepadButton)
@@ -1317,6 +1329,7 @@ function gamepadButton(action: string) {
 }
 
 document.addEventListener('keydown', event => {
+  if (el('game').inert) return
   if (event.ctrlKey || event.altKey || event.metaKey) return
   const key = event.code || event.key
   if (event.target instanceof HTMLInputElement && event.target.type !== 'range') {
@@ -1476,21 +1489,29 @@ canvas.addEventListener('webglcontextrestored', () => {
 setSound()
 home()
 desk.invited()
-if (!dialogs.length) {
+async function start() {
   const route = new URLSearchParams(location.search)
+  const play = route.get('play')
   const target = lessonLink(location.search)
-  if (route.get('play') === 'learn' && !route.has('room')) learn(0)
-  else if (route.get('play') === 'bar' && !route.has('room')) ride('free',undefined,undefined,new BarSchool())
-  else if (target) {
-    lesson = target
-    openBook()
+  if (!dialogs.length && !route.has('room') && (play === 'learn' || play === 'bar' || target)) {
+    const tip = target ? 'Trick book · ' + target.name :
+      play === 'bar' ? 'Bar control · Sheet in just before takeoff.' : 'First ride · Load your edge and release to jump.'
+    rigging(settings.spot, target ? 0 : settings.kiteSize, target?.group === 'Freestyle', tip)
+    await prepareLesson(artwork)
+    if (play === 'learn') learn(0)
+    else if (play === 'bar') ride('free',undefined,undefined,new BarSchool())
+    else if (target) {
+      lesson = target
+      openBook()
+    }
   }
-}
-requestAnimationFrame(frameLoop)
-document.fonts.ready.then(() => {
-  if (handheld || page !== 'home' || !ensureWorld()) return
+  requestAnimationFrame(frameLoop)
+  if (handheld || page !== 'home' || dialogs.includes('error')) return
+  await document.fonts.ready
+  if (page !== 'home' || !ensureWorld()) return
   const preset = spots[settings.spot]
   world.configure(settings.spot, settings.quality, preset.size, settings.gear)
   const preview = new Simulation({ ...preset, kiteSize: preset.size, assist: true })
   world.draw([frameOf(preview, {})], 0, 'Chase', false)
-})
+}
+void start()
