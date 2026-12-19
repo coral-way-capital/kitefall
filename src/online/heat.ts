@@ -1,4 +1,5 @@
 import type { Room, RiderFrame, ServerMessage, Player } from '../../server/protocol'
+import { sheetStep } from '../../server/protocol'
 import type { RemoteRider } from '../fleet'
 import { fps } from '../film'
 import { spots } from '../catalog'
@@ -12,6 +13,7 @@ type Snapshot = Packet<'frame'>
 const angles = new Set(['heading', 'kiteBank'])
 const continuous = [
   'time','x','y','z','vx','vy','vz','heading','speed','kx','ky','kz','kiteAngle',
+  'hookBlend','armLoad','trim','sheet','send','load','slack','passWindow','barLost','barPull','barReach',
   'kiteBank','tension','steer','edge','charge','tuck','raley','grab','tweak','boardOff',
   'boardRotation','oneFoot','deadman','superman','spinProgress','spinYaw','passProgress',
   'passYaw','roll','compression','crash','loopProgress','airTime',
@@ -23,7 +25,11 @@ export function between(a: RideState, b: RideState, f: number) {
   const state = { ...f < .5 ? a : b }
   for (const key of continuous) {
     const diff = b[key] - a[key]
-    if (angles.has(key) || ['roll', 'spinYaw', 'passYaw', 'boardRotation'].includes(key)) {
+    if (key === 'passProgress' && diff < -.5) {
+      // The outgoing hand returns at 1. The idle pose resets to 0, and
+      // a linked pass starts another cycle without rewinding the arms.
+      state.passProgress = (a.passProgress + f * (1 + diff)) % 1
+    } else if (angles.has(key) || ['roll', 'spinYaw', 'passYaw', 'boardRotation'].includes(key)) {
       state[key] = a[key] + f * Math.atan2(Math.sin(diff), Math.cos(diff))
     } else state[key] = a[key] + f * diff
   }
@@ -63,6 +69,8 @@ export function compact(input: RideInput): RideInput {
   const trimmed: RideInput = {}
   if (input.steer) trimmed.steer = Math.round(input.steer * 1000) / 1000
   if (input.kite) trimmed.kite = Math.round(input.kite * 1000) / 1000
+  const bar = sheetStep(input.sheet || 0)
+  if (bar) trimmed.sheet = bar / 15
   if (input.spin) trimmed.spin = input.spin
   if (input.roll) trimmed.roll = input.roll
   for (const key of ['edge', 'loop', 'grab', 'boardOff', 'unhook', 'pass', 'tack'] as const) {

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Run } from './game.bundle.mjs'
 import { Arena } from './arena.mjs'
 import { Boards, currentCup } from './boards.mjs'
-import { heatModes, inputDelay, Ride } from './play.mjs'
+import { heatModes, inputDelay, InputLog, Ride } from './play.mjs'
 
 const now = Date.UTC(2026, 11, 19, 20)
 const create = { type: 'create', mode: 'big', spot: 'cape', name: 'Sam', gear: 'Coral' }
@@ -65,7 +65,7 @@ for (const mode of heatModes) {
 test('batches are atomic and cannot submit a score, an invalid axis, an early move or a rewrite', () => {
   const ride = new Ride('big', 'cape')
   for (const input of [{ score: 10000 }, { spin: 0.1 }, { steer: -1.1 }, { edge: 1 },
-    { kite: Infinity }, { loop: 'true' }, [], null, JSON.parse('{"__proto__":true}')]) {
+    { sheet: -1.01 }, { sheet: NaN }, { sheet: '1' }, { sheet: true }, { kite: Infinity }, { loop: 'true' }, [], null, JSON.parse('{"__proto__":true}')]) {
     assert.throws(() => ride.enqueue(1, [{ edge: true }, input], 2), { code: 'invalid-input' })
   }
   assert.equal(ride.pending.size, 0)
@@ -79,6 +79,35 @@ test('batches are atomic and cannot submit a score, an invalid axis, an early mo
   ride.enqueue(1, [{}], 1)
   for (let i = 0; i < 14; i++) ride.advance()
   assert.deepEqual(ride.log.runs(), [[13, control], [2, {}]])
+})
+
+test('bar input, all eleven flags and neutral legacy samples survive compression and reconnect', () => {
+  const server = new Ride('big', 'cape')
+  const client = new Run(server.choice)
+  const expected = []
+  for (let i = 0; i < 385; i++) {
+    const bar = i % 31 - 15
+    const sample = {}
+    if (i % 3) sample.spin = (i % 3) * 2 - 3
+    if (i % 4 < 2) sample.roll = i % 4 ? -1 : 1
+    for (const [bit, key] of ['edge','loop','grab','boardOff','unhook','pass','tack'].entries()) {
+      if ((i >> bit) & 1) sample[key] = true
+    }
+    if (bar) sample.sheet = bar / 15
+    server.enqueue(i + 1, [{ ...sample, sheet: bar / 15 * .995 }], i)
+    server.advance()
+    client.advance(sample)
+    expected.push([1,sample])
+  }
+  const fromDisk = InputLog.unpack(server.log.pack())
+  assert.deepEqual(server.log.runs(),expected)
+  assert.deepEqual(fromDisk.runs(),expected)
+  assert.deepEqual(server.sim.state,client.sim.state)
+  assert.deepEqual(replay(server.choice,fromDisk.runs()).sim.state,client.sim.state)
+  const previous = new InputLog()
+  previous.append({ steer: -.125, pass:true, roll:1 })
+  assert.equal(previous.flags[0], (1 << 9) | 6)
+  assert.deepEqual(InputLog.unpack(previous.pack()).runs(),[[1,{ steer:-.125, pass:true, roll:1 }]])
 })
 
 test('the horn allows a final jump but never starts another one', () => {
@@ -397,8 +426,14 @@ function crownHeat(a, players, durations) {
   for (let tick = 1; tick <= 60; tick += 6) {
     const at = startsAt + (tick + 5) * 1000 / 60
     for (const [i, p] of players.entries()) {
-      const inputs = Array.from({ length: 6 }, (_, j) =>
-        tick + j > durations[i] ? {} : mode === 'cross' ? { steer: 0.7 } : { edge: true })
+      // The first unhook takes a fraction of a second. Give every
+      // freestyle rider the same settled run-in before measuring pop.
+      const start = mode === 'style' ? 20 : 0
+      const inputs = Array.from({ length: 6 }, (_, j) => {
+        const age = tick + j - start
+        if (age < 1 || age > durations[i]) return {}
+        return mode === 'cross' ? { steer: 0.7 } : { edge: true }
+      })
       a.dispatch(p, { type: 'input', from: tick, round, inputs }, at)
     }
     a.advance(at)
@@ -447,6 +482,21 @@ test('Triple Crown accepts only a private creation flag, rotates from any first 
     a.dispatch(ordinary, { type: 'start' }, now)
     assert.equal('series' in ordinary.room, false)
   }
+})
+
+test('the server records a short edge during the opening unhook as a cancelled launch', () => {
+  const ride = new Ride('style','progreso')
+  for (let tick = 1; tick <= 180; tick++) {
+    ride.enqueue(tick, [tick <= 13 ? { edge:true } : {}], tick)
+    ride.advance()
+    assert.equal(ride.sim.state.phase,'ride')
+  }
+  assert.equal(ride.sim.state.hookBlend,1)
+  assert.equal(ride.session.landed,0)
+  assert.equal(ride.session.score,0)
+  const later = replay(ride.choice,[[20,{}],[13,{edge:true}],[147,{}]])
+  assert.equal(later.session.landed,1)
+  assert.ok(later.session.score > 0)
 })
 
 test('six riders complete a full Triple Crown, tie on points, publish three verified results and restart safely', t => {

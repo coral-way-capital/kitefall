@@ -58,7 +58,9 @@ The [header override](https://caddyserver.com/docs/caddyfile/directives/reverse_
 
 ## Competition and recovery
 
-The [wire contract](./protocol.ts) describes the JSON messages. The game clock on the server is monotonic. Timestamps sent to the browser are Unix milliseconds.
+The [wire contract](./protocol.ts) describes the JSON messages. Version 2 adds the bar axis to the input stream and sends the full rig state to spectators. Refresh older clients before joining. The server and client both quantize `sheet` from −1 through +1 to signed steps of 1/15. An omitted axis is neutral. The value occupies the five high bits of the input flags, keeping replay storage at 18 bytes per simulation tick before compression. Every rider uses the same spot preset, assisted kite and balanced trim. Transitions, edge load, slack, reach, catches and lost bars are reconstructed entirely from inputs.
+
+The game clock on the server is monotonic. Timestamps sent to the browser are Unix milliseconds.
 
 - A `quick` request joins an open public lobby for the selected spot and discipline. With two connected riders the host gets five seconds before automatic countdown. A private `create` room is reachable by six-character code and stays off the browse list. Anyone holding the code may join before countdown, up to six riders. The host can start either type of heat manually with one or more riders.
 - Each countdown takes three seconds. The simulation advances at 60 Hz and delivers snapshots at 15 Hz. The browser predicts its own motion immediately. The server judges inputs 200 ms behind the wall clock. Batches carry 1–18 consecutive controls, beginning at tick 1. The first accepted input for a tick wins. Late samples are ignored. Up to 12 future ticks are accepted, capped at 60 beyond the last judged step. Missing samples repeat the previous control for 12 steps, then use neutral controls.

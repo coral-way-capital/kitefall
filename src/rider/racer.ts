@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Ocean } from '../ocean'
 import { buildHead, buildTorso } from './athlete'
-import { boardSkin, buildTrim, deckHandle, floatHeight, stance, steeringAnchor } from './equipment'
+import { boardSkin, buildLeader, buildTrim, deckHandle, floatHeight, stance, steeringAnchor } from './equipment'
 import { Form, accent, black, lime, panel, skin, white } from './forms'
 import { lengths, raceLimb } from './limb'
 
@@ -31,7 +31,6 @@ function bar() {
     form.pipe([[0, 0, 0], [x, 0, 0]], .016, sign < 0 ? 0xff3312 : black, 6)
     form.pipe([[x, -.015, 0], [x, floatHeight, 0]], .022, sign < 0 ? 0xff3312 : panel, 6)
   }
-  form.pipe([[0, 0, 0], [0, .20, 0]], .009, black, 6)
   return form.mesh('Race bar')
 }
 
@@ -73,7 +72,11 @@ export function racerGeometry() {
   add(buildHead(true), 1)
   add(deck(), 2)
   add(bar(), 3)
-  add(buildTrim(), 4)
+  add(buildTrim(true), 4)
+  add(buildLeader(true), 17)
+  const leash = new Form()
+  leash.pipe([[0, 0, 0], [0, 1, 0]], .01, black, 5)
+  add(leash.mesh('Loaded safety leash'), 18)
   for (const base of [5, 11]) {
     const hand = new Form()
     hand.oval([0, 0, .009], [.044, .046, .035], skin, [0, 0, 0], 8)
@@ -97,7 +100,7 @@ export function racerGeometry() {
 
 export class RacerSkin {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
-  readonly matrices = Array.from({ length: 17 }, () => new THREE.Matrix4())
+  readonly matrices = Array.from({ length: 19 }, () => new THREE.Matrix4())
   readonly kit = new THREE.Color()
 
   constructor(shape: THREE.BufferGeometry, ocean: Ocean) {
@@ -110,7 +113,7 @@ export class RacerSkin {
         uMist: { value: ocean.horizon },
       },
       vertexShader: /* glsl */ `
-        uniform mat4 bones[17];
+        uniform mat4 bones[19];
         uniform vec3 uKit, uSun, uMist;
         attribute vec4 rig;
         attribute vec3 color;

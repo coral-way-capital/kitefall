@@ -31,7 +31,7 @@
         <div class="hero" aria-hidden="true"></div>
         <div class="hero-shade" aria-hidden="true"></div>
         <header class="menu-header">
-          <button data-do="spot" id="spot-choice" aria-label="Change riding spot and kite size">
+          <button data-do="spot" id="spot-choice" aria-label="Change riding spot, kite size and trim">
             <i data-icon="pin"></i><span id="spot-name">Taíba Lagoon</span>
             <span class="divider"></span><i data-icon="wind"></i><span id="spot-wind">24 KN</span>
             <i data-icon="down"></i>
@@ -83,6 +83,7 @@
         <div id="window">
           <canvas id="dial" width="404" height="232" aria-label="Kite position in the wind window"></canvas>
           <div id="hook">Hooked in</div>
+          <div id="line-tension" aria-hidden="true"><b></b><i></i></div>
         </div>
         <div id="ride-guide">
           <div id="edge-charge" hidden>
@@ -94,7 +95,10 @@
           <span class="eyebrow">Height</span><div><strong id="altitude">0.0</strong> m</div>
           <div class="flight-time"><i data-icon="clock"></i><span id="air-time"></span></div>
         </div>
-        <div id="trick" hidden></div>
+        <div id="trick" hidden>
+          <small id="air-label"></small><div class="trick-title" id="trick-name"></div>
+          <div id="air-pull"></div>
+        </div>
         <div id="result-stamp" hidden aria-live="polite"></div>
         <div id="training" hidden></div>
         <button id="field" data-do="expand-field" title="Full standings" hidden></button>
@@ -143,7 +147,25 @@
           <button data-do="film-play" id="film-play" class="square" title="Play or pause (Space)" aria-label="Play or pause"><i data-icon="pause"></i></button>
           <span id="film-time"></span>
           <input type="range" id="film-seek" aria-label="Replay position" min="0" max="100" value="0" />
+          <button data-do="film-lines" id="film-lines" title="Line pressure and bar position (G)" aria-pressed="false" aria-label="Line data" aria-controls="line-study"><i data-icon="chart"></i><span>Lines</span></button>
           <button data-do="film-speed" id="film-speed" title="Playback speed">0.5×</button>
+          <div id="line-study" hidden>
+            <strong id="line-caption"></strong>
+            <div id="line-values">
+              <strong id="line-section"></strong>
+              <span title="Tension in the lines">Lines <b id="line-pressure-value"></b></span>
+              <span><i id="line-secondary"></i> <b id="line-secondary-value"></b></span>
+              <span><i id="line-third"></i> <b id="line-third-value"></b></span>
+            </div>
+            <div id="line-chart">
+              <svg viewBox="0 0 720 80" aria-hidden="true" preserveAspectRatio="none">
+                <polyline/><polyline/><polyline/>
+              </svg>
+              <i id="line-cursor"></i>
+              <input type="range" step="1" id="line-scrub" aria-label="Inspect this jump by frame" />
+            </div>
+            <div class="line-times"><span id="line-delta" title="Time since takeoff"></span><div id="line-marks"></div></div>
+          </div>
         </div>
       </section>
 

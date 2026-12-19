@@ -8,6 +8,10 @@ export const deckHandle = .122
 export const steeringAnchor = .271
 export const floatHeight = .164
 export const deckLength = .696
+// Bottom of the chicken loop to the face of the untwister. The loop and
+// release are one rigid assembly. Only the bar moves on the throw above it.
+export const loopLength = .198
+export const depowerLength = .542
 
 function rocker(x: number, z: number) {
   const t = x / deckLength
@@ -199,19 +203,49 @@ export function buildBar() {
     bar.pipe([[side * .025, 0, 0], [side * .035, 0, 0]], .017, white)
   }
   bar.oval([0, 0, 0], [.04, .024, .021], black)
-  bar.pipe([[0, 0, 0], [0, .20, 0]], .007, black)
-  bar.oval([0, .161, 0], [.015, .031, .013], panel)
+  for (const side of [-1, 1]) {
+    bar.pipe([[.012 * side, -.019, 0], [.012 * side, .02, 0]], .006, 0x8094a1)
+    for (const x of [.147, .176, .205, .234]) {
+      bar.pipe([[x * side, 0, 0], [(x + .004) * side, 0, 0]], .0187, side < 0 ? 0xc71e1b : panel)
+    }
+  }
   return bar.mesh('Control bar / EVA grips + floats', .58)
 }
 
-/** Unit-length trim line. Its lower end unclips from the harness on an unhook. */
-export function buildTrim() {
+export function buildTrim(compact = false) {
   const trim = new Form()
-  trim.pipe([[-.001, 0, 0], [.028, .09, 0], [.02, .17, 0], [0, .195, 0], [-.02, .17, 0], [-.028, .09, 0], [-.001, 0, 0]], .008, black)
-  trim.pipe([[0, .185, 0], [0, 1, 0]], .007, black, 6)
+  trim.pipe([[0, 0, 0], [.034, .012, 0], [.048, .048, 0], [.038, .091, 0],
+    [.014, .119, 0], [-.014, .119, 0], [-.038, .091, 0], [-.048, .048, 0],
+    [-.034, .012, 0], [0, 0, 0]], .009, black, compact ? 5 : 8)
   trim.loft([
-    [.15, .014, .014], [.18, .028, .028], [.212, .029, .029], [.3, .02, .02],
-    [.32, .025, .025], [.35, .025, .025], [.351, .007, .007],
-  ], (_, y) => y > .20 && y < .35 ? 0xfb1914 : suit, 10)
+    [.096, .018, .012], [.107, .028, .025], [.113, .029, .026], [.114, .029, .026],
+    [.138, .025, .023], [.158, .022, .021], [.16, .025, .023], [.161, .024, .023],
+    [.176, .016, .015], [.181, .022, .022], [.187, .022, .022], [.192, .009, .009],
+    [loopLength, .008, .008],
+  ], (_, y) => y < .113 || y > .16 ? suit : 0xff2716, compact ? 6 : 12)
+  if (!compact) {
+    trim.pipe([[-.015, .116, -.006], [-.038, .105, -.006], [-.041, .115, .009],
+      [-.027, .121, .013], [-.013, .117, .001]], .004, 0xb3c7cf)
+    trim.pipe([[0, .165, 0], [0, .17, 0]], .019, 0xb3c7cf, 12)
+    trim.pipe([[.041, .044, 0], [.037, .073, 0]], .0095, panel)
+    trim.pipe([[-.041, .044, 0], [-.037, .073, 0]], .0095, panel)
+  }
   return trim.mesh('Chicken loop + quick release', .44)
+}
+
+/** Straight PU-covered power line with a stopper and trim cleat at its tip. */
+export function buildLeader(compact = false) {
+  const cord = new Form()
+  const top = depowerLength
+  cord.pipe([[0, 0, 0], [0, top, 0]], .007, black, 6)
+  cord.loft([
+    [top - .066, .008, .008], [top - .064, .015, .014], [top - .043, .017, .015],
+    [top - .033, .012, .012], [top - .016, .011, .01], [top, .006, .006],
+  ], (_, y) => y < top - .04 ? panel : black, compact ? 5 : 9)
+  if (!compact) {
+    cord.pipe([[0, top - .063, 0], [0, top - .056, 0]], .0157, lime)
+    cord.pipe([[0, top - .019, 0], [.012, top - .052, .01], [.019, top - .121, .018]], .0035, panel)
+    cord.block([.02, top - .124, .018], [.028, .016, .013], black)
+  }
+  return cord.mesh('Depower line + trim cleat', .52)
 }

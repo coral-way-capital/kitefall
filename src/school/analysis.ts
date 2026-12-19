@@ -36,6 +36,25 @@ function airFrames(clip: Clip) {
   return { before: frames[pop - 1]?.state, air: frames.slice(pop, end + 1) }
 }
 
+function missedPass(air: Frame[], before: RideState | undefined, key: Key) {
+  if (!air.some(f => f.state.passMissed) || !air.some(f => f.input.pass)) return ''
+  if (air.some(f => f.state.kiteAngle > 58 && (f.state.passQueued || f.input.pass || f.state.passProgress))) {
+    return 'Lower the kite with ' + key('down') + ' before the pop to get slack'
+  }
+  if (before && before.load < .55) return 'Set a firmer edge before the pop so the lines can go slack'
+  if (air.some(f => f.state.barLost && f.state.loopProgress)) return 'Wait until the kite climbs out of the loop to pass'
+  if (air.some(f => f.state.barLost && f.state.passProgress)) return 'Keep the kite still as the bar changes hands'
+  if (air.some(f => f.state.passQueued && (f.input.sheet ?? 0) < -.45)) return 'Pull the bar in with ' + key('pull') + ' before tapping ' + key('pass')
+  if (!air.some(f => f.state.passWindow > 0)) return 'Keep the kite low and still through the pop to unload the lines'
+  return 'Tap ' + key('pass') + ' when the lines go slack, before the bar pulls away'
+}
+
+export function passTip(clip: Clip, device: Device) {
+  if (!clip.landing.unhooked || clip.landing.passes) return ''
+  const { air, before } = airFrames(clip)
+  return missedPass(air,before,a=>actions[a][device])
+}
+
 function read(air: Frame[], action: string) {
   const presses: Press[] = []
   for (let i = 0; i < air.length; i++) {
@@ -93,7 +112,8 @@ function recovery(l: Landing, air: Frame[], before: RideState | undefined, key: 
     case 'Still inverted': return 'Let go of ' + board + ' half a second before touchdown'
     case 'Held the grab too long': return 'Release ' + key('grab') + ' as you start to descend'
     case 'Caught an edge': return 'Ease off ' + key('steer') + ' and align with your landing track'
-    case 'Hard impact': return 'Raise the kite with ' + key('up') + ' to slow your descent'
+    case 'Hard impact': return l.unhooked ? 'Ride out downwind with the bar close'
+      : 'Redirect with ' + key('down') + ' on the way down to soften the landing'
     case 'Missed the handle pass':
       if (air.length && air.every(f => f.state.kiteAngle >= 62)) return 'Lower the kite with ' + key('down') + ' before the pass'
       if (l.passes) return 'Tap ' + pass + ' again while the first pass is in progress'
@@ -171,9 +191,19 @@ export function diagnosis(lesson: Trick, clip: Clip, device: Device): string {
   }
 
   const { air, before } = airFrames(clip)
+  if (unhook && !l.passes) {
+    const tip = missedPass(air,before,key)
+    if (tip) return tip
+  }
   if (l.type === 'crash') {
     const hint = recovery(l, air, before, key)
     if (hint) return hint
+  }
+  if (unhook && lesson.family === 'Powered' && !l.passes &&
+      ['Unhooked Pop','Unhooked Front Roll'].includes(l.name) && before?.charge && before.charge >= .84) {
+    if (before.kiteAngle > 55) return 'Lower the kite with ' + key('down') + ' to let the board extend'
+    if (air.some(f => (f.input.sheet ?? 0) > .5)) return 'Let your arms extend before pulling in to your hip'
+    return 'Cut harder upwind and release before the edge fades'
   }
   const edge = key('edge')
   const high = lesson.family === 'Megaloops' || lesson.id === 'boost'

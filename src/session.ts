@@ -15,6 +15,7 @@ export interface Settings {
   camera: CameraName
   knots: boolean
   kiteSize: number
+  trim: -1 | 0 | 1
 }
 
 export interface Records {
@@ -66,6 +67,7 @@ export function loadSettings(): Settings {
     motion: data.motion !== false,
     camera: cameras.includes(data.camera) ? data.camera : 'Chase',
     knots: data.knots === true,
+    trim: data.trim === -1 || data.trim === 1 ? data.trim : 0,
     kiteSize: [7, 8, 9, 10, 12].includes(data.kiteSize) ? data.kiteSize : 0,
   }
 }

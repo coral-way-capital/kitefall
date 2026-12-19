@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Ocean } from './ocean'
 import type { Frame } from './film'
+import type { RideState } from './sim'
 import { fps } from './film'
 
 const rows = 90
@@ -161,10 +162,13 @@ export class Spray {
     return this.seed / 4294967296
   }
 
-  private add(x: number, y: number, z: number, radius: number, alpha: number) {
-    if (this.count >= maxDrops) return
+  private add(x: number, y: number, z: number, radius: number, alpha: number, floor: number) {
+    // Consume the entire sample even if this droplet just hit the water.
+    // Every subsequent droplet then follows the same arc on the next frame.
+    const grain = this.random()
+    if (y < floor || this.count >= maxDrops) return
     this.dropPos.setXYZ(this.count, x, y, z)
-    this.dropInfo.setXYZ(this.count, radius, alpha, this.random())
+    this.dropInfo.setXYZ(this.count, radius, alpha, grain)
     this.count++
   }
 
@@ -177,14 +181,16 @@ export class Spray {
       const z = Math.sin(s.heading) * 0.33 + s.z
       const nx = s.tack * Math.sin(s.heading)
       const nz = s.tack * Math.cos(s.heading)
-      const width = 0.42 + age * 1.66 + 0.22 * s.edge + 0.75 * s.compression
+      const skid = s.hookBlend * s.compression
+      const cut = s.hookBlend * s.load
+      const width = .42 + age * 1.66 + .22 * s.edge + .75 * s.compression + .54 * skid
       // At the start of a ride or replay the history may be shorter
       // than the foam trail. Feather its oldest edge into the water.
       const fade = THREE.MathUtils.smoothstep(index - i * 3, 0, 22)
       const strength = s.y > 0.05 ? 0 : fade * Math.min(1, s.speed / 7 + s.crash) * (1 - i / (rows - 1)) ** 1.65
       for (let j = 0; j < across; j++) {
         const u = (2 * j) / (across - 1) - 1
-        const dist = u * width + (0.125 + s.edge * 0.4) * (1 + Math.min(age, 0.5))
+        const dist = u * width + (.125 + s.edge * .4 + .23 * cut) * (1 - .66 * skid) * (1 + Math.min(age, .5))
         const px = x + nx * dist
         const pz = z + nz * dist - age * 0.26
         const y = this.ocean.height(px, pz, time) + 0.024
@@ -195,6 +201,34 @@ export class Spray {
     }
     this.trail.setDrawRange(0, Math.max(0, count - 1) * (across - 1) * 6)
     this.strip.needsUpdate = this.crest.needsUpdate = true
+  }
+
+  /** Release a sheet off the loaded heel rail, then split the landing fan
+   * across the board's new track. Use the speed at impact, before braking. */
+  private railBurst(s: RideState, age: number, water: number, dx: number, dz: number,
+    takeoff: boolean, speed: number, impact: number, low: boolean) {
+    const lifetime = takeoff ? .63 : .88
+    if (age >= lifetime) return
+    const shove = Math.min(1.35, speed / 12)
+    const lift = takeoff ? .52 + .57 * s.load : .45 + Math.min(.85, impact / 11)
+    const opacity = (1 - age / lifetime) ** 1.35
+    const count = (low ? 520 : 1300) * Math.min(1, .44 + .33 * shove + .26 * lift)
+    for (let i = 0; i < count; i++) {
+      const mist = i % 5 === 0
+      const side = takeoff || i % 3 ? s.tack : -s.tack
+      const spread = this.random()
+      const high = this.random()
+      const vy = lift * (.62 + (takeoff ? 4.53 : 3.94) * high)
+      const y = water + .055 + age * (vy - 6.2 * age)
+      const roll = this.random()
+      const rail = side * (.14 + age * (1.3 + spread * (takeoff ? 7.8 : 5.7)) * shove)
+      const carry = takeoff ? speed * (.06 + .21 * roll) - 1.5 : speed * (.19 + .54 * roll)
+      const along = -.61 + this.random() * (takeoff ? .54 : 1.12) + age * carry
+      const x = s.x + along * dx - rail * dz
+      const z = s.z + along * dz + rail * dx - age * age * 2.35
+      const size = mist ? .13 + .10 * spread + age * .61 : .006 + .025 * this.random()
+      this.add(x, y, z, size, opacity * (mist ? .46 : 1), water)
+    }
   }
 
   update(frames: Frame[], index: number, height: number, twilight: boolean, low: boolean) {
@@ -214,26 +248,32 @@ export class Spray {
       const speed = Math.min(1.55, s.speed / 12)
       const dx = Math.cos(s.heading)
       const dz = -Math.sin(s.heading)
-      const energy = speed * (0.55 + 0.88 * s.edge + s.compression * 0.66)
+      const cut = s.hookBlend * s.load * s.edge
+      const skid = s.hookBlend * s.compression
+      const energy = speed * (.55 + .88 * s.edge + s.compression * .66)
       const drops = Math.floor((low ? 42 : 89) * energy)
       for (let i = 0; i < drops; i++) {
         const mist = i % 6 === 0
         const rand = this.random()
-        const vy = (0.6 + 3.42 * rand ** 2) * energy
+        const vy = (.6 + 3.42 * rand ** 2) * energy * (1 + .17 * cut - .29 * skid)
         const y = y0 + 0.046 + age * (vy - 5.8 * age)
-        if (y < y0 - 0.04) continue
         const distance = 0.58 * this.random() + age * (this.random() * 2.1 - 0.2) - 0.07
-        const lateral = (0.16 + age * (1.7 + this.random() * 4.6) * energy) * s.tack
+        const lateral = (.16 + age * (1.7 + this.random() * 4.6) * energy * (1 + .19 * cut + .29 * skid)) * s.tack
         const x = s.x - distance * dx - lateral * dz
         const z = s.z - distance * dz + lateral * dx - age ** 2 * 2.9
         const life = Math.max(0, (1 - age * 1.55))
         const size = mist ? 0.13 + age * 0.64 + this.random() * 0.13 : 0.004 + 0.024 * this.random()
-        this.add(x, y, z, size, life * (mist ? 0.36 : 1))
+        this.add(x, y, z, size, life * (mist ? 0.36 : 1), y0 - .04)
       }
 
       if (!splash) continue
-      const crash = splash.type === 'crash'
-      const intensity = crash ? 1.45 : splash.type === 'jump' ? 0.85 : 1
+      const landing = splash.type === 'land' ? splash : undefined
+      if ((splash.type === 'jump' && s.unhooked) || landing?.unhooked) {
+        this.railBurst(s, age, y0, dx, dz, !landing, landing?.speed ?? s.speed, landing?.impact ?? 0, low)
+        continue
+      }
+      const intensity = splash.type === 'crash' ? 1.45 :
+        landing ? .61 + Math.min(.64, landing.impact / 16) : .62 + .25 * s.load
       for (let i = 0; i < (low ? 520 : 1300); i++) {
         const mist = i % 4 === 0
         const theta = this.random() * 2 * Math.PI
@@ -242,9 +282,8 @@ export class Spray {
         const x = s.x + Math.cos(theta) * radius + s.vx * age * 0.36
         const z = s.z + Math.sin(theta) * radius + s.vz * age * 0.36 - age * age * 2.1
         const y = y0 + 0.09 + (vy - 6.7 * age) * age
-        if (y < y0) continue
         this.add(x, y, z, mist ? 0.25 + age * 0.86 : 0.008 + 0.033 * this.random(),
-          (1 - age) ** 1.6 * (mist ? 0.46 : 1))
+          (1 - age) ** 1.6 * (mist ? 0.46 : 1), y0)
       }
     }
     this.particles.setDrawRange(0, this.count)

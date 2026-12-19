@@ -269,6 +269,79 @@ test('overlapping keyboard aliases release independently and idle gamepad drift 
   assert.deepEqual([read().loop, read().loop, read().loop], [true, false, true])
 })
 
+test('the Edge drag changes trim, recentres and gives up control on a slide or cancellation', t => {
+  const { down, move, cancel, up, read, controls, keys } = fixture(t)
+  down('edge',1,4,3)
+  move('edge',1,10,10)
+  assert.equal(read().sheet,0)
+  move('edge',1,5,19)
+  const partial = read()
+  assert.ok(partial.edge && partial.sheet! > .3 && partial.sheet! < .7)
+  move('edge',1,5,30)
+  assert.equal(read().sheet,1)
+  move('loop',1,4,-7)
+  const loop = read()
+  assert.ok(loop.loop && !loop.edge && !loop.sheet)
+  up('loop',1)
+  controls.touchSlides = false
+  down('edge')
+  move('edge',2,1,-25)
+  assert.equal(read().sheet,-1)
+  cancel('edge')
+  assert.equal(read().sheet,0)
+
+  keys.edge.dataset.grip = 'arms'
+  down('edge')
+  move('edge',2,0,25)
+  assert.equal(read().sheet,0)
+  up('edge')
+  keys.edge.dataset.alt = 'bar'
+  controls.touchSlides = true
+  down('edge')
+  const pulling = read()
+  assert.ok(pulling.sheet === 1 && !pulling.edge)
+  move('boardOff')
+  const out = read()
+  assert.ok(out.sheet === -1 && !out.edge && !out.boardOff)
+  delete keys.edge.dataset.alt
+  move('edge',2,0,1)
+  const landing = read()
+  assert.ok(landing.sheet === 1 && !landing.edge)
+  up('edge')
+  assert.equal(read().sheet,0)
+  assert.ok(!read().edge)
+})
+
+test('bar keys oppose each other and the right stick separates trim from rotations', t => {
+  const { controls, globals, read } = fixture(t)
+  const press = (code:string) => controls.keyDown({ code } as KeyboardEvent)
+  const release = (code:string) => globals.window.dispatchEvent(Object.assign(new Event('keyup'),{ code }))
+  press('KeyI')
+  assert.equal(read().sheet,1)
+  press('KeyO')
+  assert.equal(read().sheet,0)
+  release('KeyI')
+  assert.equal(read().sheet,-1)
+  release('KeyO')
+  assert.equal(read().sheet,0)
+  const pad = { id: 'rig', index:0, connected:true, axes:[0,0,0,.6], buttons:[] }
+  globals.navigator.getGamepads = () => [pad as unknown as Gamepad]
+  controls.pollPad(() => {})
+  assert.equal(controls.device,'pad')
+  assert.ok(Math.abs(read().sheet! - .44 / .84) < 1e-6)
+  pad.axes = [0,0,-1,.30]
+  controls.pollPad(() => {})
+  const spin = read()
+  assert.equal(spin.spin,-1)
+  assert.equal(spin.sheet,0)
+  pad.axes = [0,0,0,-1]
+  controls.pollPad(() => {})
+  assert.equal(read().sheet,-1)
+  globals.navigator.getGamepads = () => []
+  controls.pollPad(() => {})
+  assert.equal(read().sheet,0)
+})
+
 // Resolve the lesson chart to two physical contacts. A grab or board hold
 // can slide to a rotation. Use the left Loop button for a simultaneous
 // rotation and kite dive, or the right Loop when steering a contra.

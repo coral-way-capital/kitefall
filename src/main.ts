@@ -4,7 +4,8 @@ import './responsive.css'
 import './front.css'
 import './locker.css'
 import { Locker } from './locker'
-import { diagnosis } from './school/analysis'
+import { passReady, releaseReady } from './school/lines'
+import { diagnosis, passTip } from './school/analysis'
 import { Book } from './school/book'
 import { firstRide, lessonLink, type FirstStep } from './school/first'
 import { editShot } from './director'
@@ -16,6 +17,10 @@ import './mobile/layout.css'
 import './mobile/deck.css'
 import './mobile/options.css'
 import './online/mobile.css'
+import './school/lines.css'
+import { barResults } from './school/barResults'
+import { BarSchool } from './school/bar'
+import { LineReview } from './school/review'
 import { configureLayout, touchButton, touchOptions, touchPanel, changeTouch } from './mobile/preferences'
 import { RideScreen, fitKeyboard } from './mobile/screen'
 import { cameraHold, cameraPanel } from './mobile/cameras'
@@ -41,7 +46,7 @@ import { cameras, modes, spots, tricks } from './catalog'
 import type { CameraName, Device, Mode, Trick } from './catalog'
 import { Controls } from './controls'
 import { demonstrate, fps, frameOf, isLanding, Recorder, step } from './film'
-import type { Clip } from './film'
+import type { Clip, Frame } from './film'
 import { Instruments, showDemo } from './hud'
 import { icon, installIcons } from './icons'
 import {
@@ -54,7 +59,7 @@ import { Simulation } from './sim'
 import { World } from './world'
 
 type Page = 'kit' | 'home' | 'ride' | 'school' | 'replay'
-type Dialog = 'share' | 'cameras' | 'phone' | 'thumb' | 'install' | 'card' | 'pause' | 'settings' | 'results' | 'controls' | 'spot' | 'records' | 'progress' | 'save' | 'error' | 'online' | 'sponsor' | 'tour'
+type Dialog = 'bar-results' | 'share' | 'cameras' | 'phone' | 'thumb' | 'install' | 'card' | 'pause' | 'settings' | 'results' | 'controls' | 'spot' | 'records' | 'progress' | 'save' | 'error' | 'online' | 'sponsor' | 'tour'
 type Location = { page: Page; dialogs: Dialog[] }
 
 installIcons()
@@ -82,6 +87,7 @@ controls.touchSlides = fingers.slides
 const audio = new Soundscape()
 const recording = new Recording()
 const canvas = el<HTMLCanvasElement>('world')
+const lineReview = new LineReview(scrub,()=>{ dirty = true })
 const seek = el<HTMLInputElement>('film-seek')
 const lessonSeek = el<HTMLInputElement>('demo-seek')
 
@@ -94,6 +100,7 @@ let world: World
 let sim: Simulation
 let session: Session
 let recorder: Recorder
+let clinic: BarSchool | undefined
 let practice: Trick | undefined
 let guided: FirstStep | undefined
 let lesson = tricks[0]
@@ -126,7 +133,7 @@ const desk = new Desk({
   surface: () => {
     if (!desk.heat) {
       page = 'home'
-      practice = undefined
+      practice = clinic = undefined
       field.reset()
       if (world) world.rivals = []
     }
@@ -165,7 +172,7 @@ const desk = new Desk({
 }, settings.gear, settings.spot)
 
 function beginCompetition(run: Run, online: boolean) {
-  guided = undefined
+  guided = clinic = undefined
   practice = undefined
   finishDelay = 0
   cleanScreen = false
@@ -182,10 +189,10 @@ function beginCompetition(run: Run, online: boolean) {
 
 function rideSettings(): Settings {
   if (page === 'school' && returnTo.dialogs.includes('tour')) return { ...settings, spot:eventStop.spot }
-  if (broadcast) return { ...settings, spot:broadcast.tape.spot, gear:broadcast.tape.gear, kiteSize:0, ghost:false }
-  if (circuit) return { ...settings, spot:circuit.choice.spot, assist:true, kiteSize:0, ghost:false }
+  if (broadcast) return { ...settings, spot:broadcast.tape.spot, gear:broadcast.tape.gear, trim:0, kiteSize:0, ghost:false }
+  if (circuit) return { ...settings, spot:circuit.choice.spot, assist:true, trim:0, kiteSize:0, ghost:false }
   if (desk.heat) return {
-    ...settings, spot: desk.heat.room.spot, gear: desk.gear, assist: true, kiteSize: 0, ghost: false,
+    ...settings, spot: desk.heat.room.spot, gear: desk.gear, assist: true, trim: 0, kiteSize: 0, ghost: false,
   }
   return settings
 }
@@ -221,7 +228,41 @@ controls.onCancelCharge = () => {
   // rewrite its local prediction with a change the judge cannot see.
   if (page === 'ride' && !desk.active) sim.cancelCharge()
 }
-hud.onLoad = () => vibrate(19)
+
+/** Compare fixed steps, including during a slow frame. Rebuilding a heat
+ * or scrubbing through a replay must never pulse the controller. */
+function feel(current: Simulation, previous?: Frame) {
+  const a = previous?.state
+  const b = current.state
+  const pulse = (ms: number, strength: number, duration: number) => {
+    vibrate(ms)
+    controls.rumble(strength,duration)
+  }
+  if (a && b.barLost >= .86 && a.barLost < .86) pulse(26,.58,91)
+  if (a && b.phase === 'ride' && (a.hookBlend < .5) !== (b.hookBlend < .5)) {
+    pulse(10,b.unhooked ? .18 : .36,38)
+  }
+  const boost = clinic?.index === 0
+  const racing = session.mode === 'cross'
+  if (a && !releaseReady(a,boost,racing) && releaseReady(b,boost,racing)) pulse(19,.29,54)
+  if (a && b.unhooked && b.phase === 'air' && !b.passes) {
+    const ready = (s: typeof b) => passReady(s) && (clinic ? clinic.index === 2 && s.barPull >= .37 && s.vy >= -2
+      : !practice || practice.actions.includes('pass'))
+    if (ready(b) && !ready(a)) pulse(13,.22,34)
+  }
+  for (const e of current.events) {
+    audio.event(e,b.tack,b)
+    if (e.type === 'land') pulse(22,.32,120)
+    if (e.type === 'crash') pulse(42,.86,305)
+    if (e.type === 'pass') pulse(15,.34,57)
+    if (e.type === 'loop') controls.rumble(.29,100)
+    if (e.type === 'jump') {
+      const load = .5 + .5 * b.load
+      if (b.unhooked) pulse(14,.48 * load,58)
+      else pulse(12,.30 * load,111)
+    }
+  }
+}
 
 function setSound() {
   audio.set(settings.sound, settings.music)
@@ -255,7 +296,7 @@ function refreshView() {
     world.camera.reset()
     dirty = true
   }
-  visible('practice-speed', page === 'ride' && !!practice)
+  visible('practice-speed', page === 'ride' && !!(practice || clinic))
   renderDialog()
   lastTime = performance.now()
 }
@@ -283,6 +324,10 @@ function renderDialog() {
     el('panel').replaceChildren()
     return
   }
+  if (dialog === 'bar-results' && clinic) {
+    barResults(clinic,world)
+    dirty = true
+  }
   if (dialog === 'online') desk.draw()
   if (dialog === 'phone') phonePanel()
   if (dialog === 'cameras') cameraPanel(currentCamera(), !!desk.active)
@@ -294,12 +339,12 @@ function renderDialog() {
   if (dialog === 'tour') tourPanel(passport,eventStop)
   if (dialog === 'settings') {
     const touch = handheld || controls.device === 'touch'
-    settingsPanel(settings, page === 'home', !!circuit, (touch ? touchButton() : '') +
-      (page === 'home' ? installLine() : ''))
+    settingsPanel(settings, page === 'home', !!circuit || !!desk.heat, (touch ? touchButton() : '') +
+      (page === 'home' ? installLine() : ''),page === 'ride' && (sim.state.phase !== 'ride' || sim.state.unhooked))
     refreshInstall()
   }
   if (dialog === 'controls') controlsPanel(device, page === 'home')
-  if (dialog === 'spot') spotPanel(settings.spot, settings.kiteSize)
+  if (dialog === 'spot') spotPanel(settings.spot, settings.kiteSize, settings.trim)
   if (dialog === 'records') recordsPanel(records, tricks.length)
   if (dialog === 'progress') transferPanel(records, passport, book, () => {
     eventStop = series[Math.max(0, passport.next)]
@@ -318,7 +363,10 @@ function renderDialog() {
         ${button('controls', 'Controls', 'controls')}
         ${button('net-back', 'Leave heat', 'back')}
       </div>`)
-    else pausePanel(session, !!recorder.last, duel ? 'Return to rankings' : circuit ? 'Leave event' : undefined)
+    else {
+      const bar = clinic ? 'Leave Bar control' : session.mode === 'free' && !practice && sim.state.phase === 'ride' ? 'Bar control' : ''
+      pausePanel(session, !!recorder.last, duel ? 'Return to rankings' : circuit ? 'Leave event' : undefined,bar)
+    }
   }
   if (dialog === 'results') {
     if (circuit) tourResults(circuit, passport, tourGain)
@@ -344,6 +392,12 @@ function close() {
   if (dialogs.length) {
     controls.release()
     if (dialogs.at(-1) === 'online') return desk.back()
+    if (dialogs.at(-1) === 'bar-results') {
+      clinic = undefined
+      practiceSpeed = 1
+      visible('practice-speed', false)
+      hud.start(session,sim.options.kiteSize)
+    }
     if (dialogs.at(-1) === 'results') {
       home()
       return
@@ -379,7 +433,7 @@ function home() {
   if (world) world.rivals = []
   page = 'home'
   dialogs = []
-  practice = undefined
+  practice = clinic = undefined
   audio.update(null)
   guided = undefined
   highlight(selectedMode)
@@ -396,18 +450,19 @@ function learn(index: number) {
   ride('free', stage?.lesson, stage)
 }
 
-function ride(mode: Mode, target?: Trick, stage?: FirstStep) {
+function ride(mode: Mode, target?: Trick, stage?: FirstStep, school?: BarSchool) {
   if (!ensureWorld()) return
   circuit = undefined
   duel = undefined
   field.reset()
   world.rivals = []
   guided = stage
-  practiceSpeed = stage?.speed || 1
+  clinic = school
+  practiceSpeed = school ? .5 : stage?.speed || 1
   label('practice-speed', 'Practice · ' + practiceSpeed + '×')
   const preset = spots[settings.spot]
   const size = settings.kiteSize || preset.size
-  sim = new Simulation({ spot: settings.spot, wind: preset.wind, gust: preset.gust, kiteSize: size, assist: settings.assist })
+  sim = new Simulation({ spot: settings.spot, wind: preset.wind, gust: preset.gust, kiteSize: size, assist: settings.assist, trim: settings.trim })
   session = new Session(mode, records)
   recorder = new Recorder()
   world.course.reset()
@@ -420,7 +475,7 @@ function ride(mode: Mode, target?: Trick, stage?: FirstStep) {
   const unhook = mode === 'style' || target?.group === 'Freestyle'
   sim.step(step, { unhook })
   recorder.record(frameOf(sim, { unhook }), null)
-  hud.start(session, size, practice, guided)
+  hud.start(session, size, practice, guided, clinic)
   refreshView()
 }
 
@@ -442,7 +497,8 @@ function openBook() {
   dialogs = []
   page = 'school'
   audio.update(null)
-  const initial = practice || (selectedMode === 'style' ? tricks.find(t => t.id === 'raley') :
+  const focus = clinic ? ['boost','raley','blind','raley'][clinic.index] : ''
+  const initial = tricks.find(t=>t.id===focus) || practice || (selectedMode === 'style' ? tricks.find(t => t.id === 'raley') :
     selectedMode === 'big' ? tricks.find(t => t.id === 'loop') : undefined)
   book.open(initial || lesson)
   refreshView()
@@ -493,6 +549,7 @@ function tryTrick() {
   }
   if (session.mode === 'free') {
     if (practice !== lesson) guided = undefined
+    clinic = undefined
     practice = lesson
     hud.start(session, sim.options.kiteSize, practice, guided)
   }
@@ -500,9 +557,9 @@ function tryTrick() {
   close()
 }
 
-function openReplay(best = false) {
+function openReplay(best = false, chosen?: Clip) {
   if (desk.active) { toast('Replays are available after the heat'); return }
-  const saved = (best && recorder.best) || recorder.last
+  const saved = chosen || (best && recorder.best) || recorder.last
   if (!saved) {
     toast('Land a jump to watch the replay')
     return
@@ -520,9 +577,19 @@ function openReplay(best = false) {
   label('film-name', clip.landing.name + ' · ' + clip.landing.peak.toFixed(1) + ' m')
   el('replay').querySelector('.replay-hint')!.textContent = controls.device === 'touch'
     ? 'Drag to orbit · Pinch to zoom' : 'Drag to orbit · Scroll to zoom · H to hide controls'
+  lineReview.start(clip.frames)
+  if (chosen && clinic) {
+    const {index,camera} = clinic.highlight(clinic.jumps.indexOf(chosen))
+    clipPosition = index
+    playing = false
+    director = false
+    clipSpeed = .25
+    clipCamera = camera
+  }
   seek.max = String(clip.frames.length - 1)
   updatePlaybackUI()
   refreshView()
+  if (chosen) lineReview.toggle(clip.frames,clipPosition)
 }
 
 function openRun(tape: RankedReplay) {
@@ -538,6 +605,7 @@ function openRun(tape: RankedReplay) {
   world.course.reset()
   label('film-name', tape.name + ' · ' + scoreText(tape.mode, tape.score))
   el('replay').querySelector('.replay-hint')!.textContent = 'Skip between highlights · Drag to orbit'
+  lineReview.start(broadcast.frames)
   seek.max = String(broadcast.frames.length - 1)
   updatePlaybackUI()
   refreshView()
@@ -583,7 +651,8 @@ function saveFrame(share = false) {
   const receive = share ? replayShare.prepare(clip.landing.name, () => openDialog('share')) : undefined
   playing = false
   updatePlaybackUI()
-  drawClip(0)
+  dirty = true
+  drawClip(0,true)
   void world.photo(screen => savePhoto(screen, clip.landing.name, receive))
     .then(() => { if (!share) toast('Photo saved') }, () => toast('Could not save photo'))
 }
@@ -620,6 +689,7 @@ function togglePlayback() {
 }
 
 function scrub(position: number) {
+  visible('toast',false)
   clipPosition = Math.min(playbackFrames().length - 1, Math.max(0, position))
   playing = false
   audio.update(null)
@@ -665,6 +735,7 @@ function changeOption(key: keyof Settings, direction = 1) {
   if (page === 'ride' && !desk.heat) {
     const current = rideSettings()
     sim.options.assist = current.assist
+    sim.options.trim = current.trim
     world.showGhost = current.ghost
     world.configure(current.spot, current.quality, current.kiteSize || spots[current.spot].size, current.gear)
     dirty = true
@@ -688,6 +759,27 @@ function act(command: string, data: DOMStringMap = {}) {
     case 'phone': openDialog('phone'); break
     case 'share-game': void shareLink(); break
     case 'share-lesson': void shareLesson(lesson); break
+    case 'bar-school':
+      if (page === 'home' || clinic?.complete) ride('free',undefined,undefined,new BarSchool())
+      break
+    case 'bar-toggle':
+      if (page === 'ride' && session.mode === 'free' && !practice && dialogs.at(-1) === 'pause') {
+        // Attach coaching to the live reach. Never replace the simulation,
+        // best jump, last replay, combo or the rider's choice of tack.
+        clinic = clinic ? undefined : new BarSchool()
+        practiceSpeed = clinic ? .5 : 1
+        label('practice-speed','Practice · ' + practiceSpeed + '×')
+        visible('practice-speed',!!clinic)
+        hud.start(session,sim.options.kiteSize,undefined,undefined,clinic)
+        close()
+      }
+      break
+    case 'bar-clip':
+      if (clinic?.complete && dialogs.at(-1) === 'bar-results' && data.cut) {
+        const chosen = clinic.jumps[Number(data.cut)]
+        if (chosen) openReplay(false,chosen)
+      }
+      break
     case 'first-ride': if (page === 'home' && !desk.active) learn(0); break
     case 'install-info': void installGame(() => openDialog('install')); break
     case 'update-game': if (page === 'home') location.reload(); break
@@ -789,7 +881,7 @@ function act(command: string, data: DOMStringMap = {}) {
     case 'resume':
     case 'close': close(); break
     case 'home': home(); break
-    case 'restart': if (circuit) startCircuit(); else ride(session.mode, practice, guided); break
+    case 'restart': if (circuit) startCircuit(); else ride(session.mode, practice, guided, clinic && new BarSchool()); break
     case 'finish': if (duel) { home(); desk.open('ranks') } else if (circuit) { home(); openDialog('tour') } else finish(); break
     case 'camera': moveCamera(); break
     case 'view':
@@ -799,6 +891,14 @@ function act(command: string, data: DOMStringMap = {}) {
       }
       break
     case 'book': openBook(); break
+    case 'film-lines':
+      if (page === 'replay') {
+        visible('toast',false)
+        lineReview.toggle(playbackFrames(),Math.floor(clipPosition))
+        dirty = true
+      }
+      break
+    case 'line-mark': if (page === 'replay') lineReview.jump(data.frame); break
     case 'save': if (!broadcast) openDialog('save'); break
     case 'next-cue': highlights(true); break
     case 'past-cue': highlights(false); break
@@ -916,22 +1016,12 @@ function circuitFrame(dt: number) {
 }
 
 function showEffects(run: Run) {
-  const s = run.sim.state
   if (run.gate) {
     hud.announcement(run.gate, run.session.elapsed + 1.7)
     audio.ui(run.gate.includes('clear'))
   }
-  for (const e of run.sim.events) {
-    audio.event(e, s.tack)
-    if (isLanding(e)) {
-      hud.landing(e, run.note, run.session)
-      vibrate(e.type === 'land' ? 22 : 42)
-      controls.rumble(e.type === 'land' ? 0.32 : 0.86, e.type === 'land' ? 120 : 305)
-    } else if (e.type === 'jump' || e.type === 'loop') {
-      if (e.type === 'jump') vibrate(12)
-      controls.rumble(.29, 100)
-    }
-  }
+  feel(run.sim, run.camera?.live.at(-2))
+  for (const e of run.sim.events) if (isLanding(e)) hud.landing(e, run.note, run.session)
 }
 
 function onlineFrame(dt: number) {
@@ -988,24 +1078,25 @@ function physicsStep() {
     }
   }
   let landingNote: string | undefined
+  feel(sim, recorder.live.at(-1))
   for (const e of sim.events) {
-    audio.event(e, s.tack)
     if (isLanding(e)) {
       if (finishDelay > 0) continue
       if (!session.eligible(e)) s.combo = 1
       landingNote = session.land(e)
-      vibrate(e.type === 'land' ? 22 : 42)
-      controls.rumble(e.type === 'land' ? 0.3 : 0.86, e.type === 'land' ? 120 : 305)
-    } else if (e.type === 'jump' || e.type === 'loop') {
-      if (e.type === 'jump') vibrate(12)
-      controls.rumble(0.28, 98)
-    }
-    else if (e.type === 'unhook' || e.type === 'tack') hud.announcement(e.name, session.elapsed + 1.15)
+    } else if (e.type === 'tack') hud.announcement(e.name, session.elapsed + 1.15)
   }
   recorder.record(frameOf(sim, input), session.best)
   if (landingNote !== undefined && recorder.last) {
-    const advice = practice ? diagnosis(practice, recorder.last, controls.device) : ''
-    hud.landing(recorder.last.landing, advice || landingNote, session, practice)
+    const attempt = clinic?.evaluate(recorder.last,controls.device)
+    const advice = practice ? diagnosis(practice, recorder.last, controls.device)
+      : session.mode === 'free' && settings.hints && !attempt ? passTip(recorder.last, controls.device) : ''
+    hud.landing(recorder.last.landing, attempt?.note || advice || landingNote, session, practice, attempt)
+  }
+  if (clinic?.finish(s)) {
+    audio.ui(true)
+    openDialog('bar-results')
+    return
   }
   if (finishDelay > 0) {
     finishDelay -= step
@@ -1022,7 +1113,7 @@ function drawRide() {
   if (!cleanScreen) hud.update(sim.state, session, settings, controls.device, !!recorder.last, world.course, world.ghost, practice)
 }
 
-function drawClip(dt: number) {
+function drawClip(dt: number, photo = false) {
   const frames = playbackFrames()
   const from = Math.floor(clipPosition)
   const speed = director ? editShot(clip, from).speed : clipSpeed
@@ -1037,21 +1128,24 @@ function drawClip(dt: number) {
   const frame = frames[index]
   if (page === 'replay' && playing && !dialogs.length && index !== from) {
     for (let i = from + 1; i <= index; i++) {
-      for (const event of frames[i].events) audio.event(event, frame.state.tack)
+      for (const event of frames[i].events) audio.event(event, frames[i].state.tack, frames[i].state)
     }
     audio.update(frame.state)
   }
   if (world.renderInterval(dt, dirty || completed, fingers.battery && !recording.active, index !== from) === null) return
+  world.camera.reviewInset = page === 'replay' && !photo && !recording.active && !cleanScreen ? lineReview.inset : 0
   if (director) {
     const shot = editShot(clip,index)
     if (cut !== shot.cut) { world.camera.reset(); cut = shot.cut }
     world.draw(frames, index, shot.camera, settings.motion)
   } else world.draw(frames, index, clipCamera, settings.motion)
+  world.camera.reviewInset = 0
   if (page === 'school') {
     lessonSeek.value = String(index)
     showDemo(frame, lesson, controls.device, index / (frames.length - 1))
   } else {
     seek.value = String(index)
+    if (!recording.active) lineReview.update(frames,index)
     if (recording.active) {
       label('record-progress', 'Recording ' + Math.round(100 * index / (frames.length - 1)) + '%')
       if (completed) {
@@ -1099,7 +1193,8 @@ function frameLoop(now: number) {
     accumulated += delta
     let count = 0
     while (!dialogs.length) {
-      const interval = practice && sim.state.phase === 'air' ? step / practiceSpeed : step
+      const slow = clinic ? sim.state.phase === 'air' || sim.state.charge > 0 : practice && sim.state.phase === 'air'
+      const interval = slow ? step / practiceSpeed : step
       if (accumulated < interval) break
       physicsStep()
       accumulated -= interval
@@ -1109,7 +1204,7 @@ function frameLoop(now: number) {
     const elapsed = world.renderInterval(delta, dirty, fingers.battery, count > 0)
     if (elapsed !== null) {
       drawRide()
-      if (!dialogs.length && !(practice && practiceSpeed < 1 && sim.state.phase === 'air')) world.adjust(elapsed)
+      if (!dialogs.length && !((practice || clinic) && practiceSpeed < 1 && sim.state.phase === 'air')) world.adjust(elapsed)
     }
   } else if (playing || dirty) drawClip(delta)
   dirty = false
@@ -1184,6 +1279,7 @@ function menuPress(key: string) {
     if (key === 'KeyR') close()
     if (key === 'ArrowUp' || key === 'ArrowDown') highlights(key === 'ArrowDown')
     if (key === 'KeyD') act('director')
+    if (key === 'KeyG') act('film-lines')
     if (ok) togglePlayback()
     if (key === 'KeyH') toggleDisplay()
   }
@@ -1205,6 +1301,7 @@ function gamepadButton(action: string) {
     if (['pause', 'camera', 'replay', 'book'].includes(action)) act(action)
     return
   }
+  if (page === 'replay' && !dialogs.length && action === 'grab') return act('film-lines')
   // Menu confirmation and navigation share physical buttons with riding.
   // Consume the press here so resuming doesn't launch a jump or a pass.
   controls.release()
@@ -1254,7 +1351,7 @@ document.addEventListener('keydown', event => {
     case 'KeyC': moveCamera(); break
     case 'KeyH': toggleDisplay(); break
     case 'KeyY': if (practice) act('practice-next'); break
-    case 'KeyV': if (practice) act('practice-speed'); break
+    case 'KeyV': if (practice || clinic) act('practice-speed'); break
     case 'KeyN': if (desk.active) act('spectate'); break
     case 'KeyK': openBook(); break
     case 'KeyM': act('sound'); break
@@ -1383,6 +1480,7 @@ if (!dialogs.length) {
   const route = new URLSearchParams(location.search)
   const target = lessonLink(location.search)
   if (route.get('play') === 'learn' && !route.has('room')) learn(0)
+  else if (route.get('play') === 'bar' && !route.has('room')) ride('free',undefined,undefined,new BarSchool())
   else if (target) {
     lesson = target
     openBook()

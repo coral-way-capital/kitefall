@@ -110,7 +110,13 @@ class RoosterTail {
   }
 
   update(s: RideState, ocean: Ocean, low: boolean, distance: number) {
-    const intensity = smoothstep(s.speed, 1, 7) * (1 - smoothstep(s.y, 0, .48)) * (1 - smoothstep(distance, 90, 135))
+    // Remote frames have no event stream. Backtrack the last contact along
+    // the travel vector, leaving its fan behind instead of lifting it with
+    // the board. The next fan starts only when the rider touches down.
+    const flying = s.phase === 'air'
+    const ageAtRail = flying ? s.airTime : 0
+    const intensity = smoothstep(s.speed, 1, 7) * (1 - smoothstep(ageAtRail, .05, .64)) *
+      (1 - smoothstep(distance, 90, 135))
     this.mesh.visible = intensity > .01
     if (!this.mesh.visible) return
     const count = low ? 160 : 320
@@ -119,6 +125,13 @@ class RoosterTail {
     const dz = s.vz * .67
     const vx = Math.cos(s.heading)
     const vz = -Math.sin(s.heading)
+    const start = ageAtRail / .67
+    const clock = s.time - ageAtRail
+    const pop = flying ? s.load : 0
+    const cut = s.hookBlend * (flying ? pop : s.load * s.edge)
+    const skid = s.compression * s.hookBlend
+    const energy = .45 + s.edge + .55 * cut + .72 * pop + .6 * s.compression
+    const width = 1 + .4 * cut + (.6 * s.compression + 1.45 * skid) * Math.min(1.35, s.speed / 12)
     for (let i = 0; i < this.heights.length; i++) {
       this.heights[i] = ocean.height(s.x - dx * i / 5, s.z - dz * i / 5, s.time)
     }
@@ -126,12 +139,13 @@ class RoosterTail {
       const mist = i % 3 !== 0
       const noise = RoosterTail.noise[i * 3]
       const seed = RoosterTail.noise[i * 3 + 1]
-      const age = (RoosterTail.noise[i * 3 + 2] + s.time / (mist ? .31 : .67)) % 1
-      const t = mist ? age * (.14 + noise * .27) : age
+      const age = (RoosterTail.noise[i * 3 + 2] + clock / (mist ? .31 : .67)) % 1
+      const t = start + (1 - start) * (mist ? age * (.14 + noise * .27) : age)
       const j = Math.floor(t * 5)
       const water = lerp(this.heights[j], this.heights[j + 1], t * 5 - j)
-      const spray = mist ? noise * (s.edge + .45) * 2.25 * age * (1 - age) : 0
-      const spread = ((.29 + age) * (seed - .45) + .42 * spray) * s.tack
+      const spray = mist ? noise * energy * 2.25 * age * (1 - age) : 0
+      const rail = (.42 + .28 * cut) * spray + ageAtRail * noise * (1 + 3.8 * cut)
+      const spread = ((.29 + age) * width * (seed - .45) + rail) * s.tack
       const radius = mist ? i % 3 === 1 ? .035 + seed * .04 : .12 + seed * .16 : .32 + noise * .45
       const opacity = (low ? .92 : .7) * intensity * (1 - age)
       this.flecks.setXYZ(i, radius, opacity, noise)
@@ -303,6 +317,14 @@ export class Fleet {
     if (this.rider && camera.position.distanceToSquared(this.rider.head) > .8 ** 2) {
       this.reserve(camera, this.rider.head, .19)
       this.reserve(camera, this.rider.harness, .26)
+      // The bar and board extend on opposite sides of a raley. Avoid
+      // floating a competitor's tag over the grip or the trailing feet.
+      if (local.hookBlend > .1 && local.phase === 'air') {
+        this.reserve(camera, this.rider.barLeft, .08)
+        this.reserve(camera, this.rider.barRight, .08)
+        this.reserve(camera, this.rider.tip, .12)
+        this.reserve(camera, this.rider.tail, .12)
+      }
     }
     this.frustum.setFromProjectionMatrix(this.product.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (const player of riders) {

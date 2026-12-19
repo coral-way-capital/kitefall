@@ -9,6 +9,7 @@ const result = await build({
   stdin: {
     contents: [
       "export { Run, positionOrder } from './src/online/run'",
+      "export { protocolVersion, sheetStep } from './server/protocol'",
       "export { fps } from './src/film'",
       "export { spots, modes, gearKeys, spotKeys } from './src/catalog'",
     ].join('\n'),

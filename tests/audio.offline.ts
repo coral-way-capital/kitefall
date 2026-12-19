@@ -57,7 +57,7 @@ try {
       for (const [i, clip] of clips.entries()) {
         for (const [frame, f] of clip.entries()) {
           time = [3.35, 11.4, 15.6][i] + frame / 60
-          for (const e of f.events) sceneAudio.event(e, f.state.tack)
+          for (const e of f.events) sceneAudio.event(e, f.state.tack, f.state)
           sceneAudio.update(f.state)
         }
       }

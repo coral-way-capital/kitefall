@@ -43,6 +43,9 @@ export class Soundscape {
   private previousTurn = 0
   private previousRoll = 0
   private previousBoard = 0
+  private previousGrip = 0
+  private previousSlack = 0
+  private previousRide = -1
 
   start() {
     if (typeof window === 'undefined' || !window.AudioContext) return
@@ -271,11 +274,19 @@ export class Soundscape {
     this.music.gain.setTargetAtTime(level, now, level ? 0.13 : 0.054)
   }
 
-  event(e: RideEvent, tack: number) {
+  event(e: RideEvent, tack: number, state?: RideState) {
     if (!this.context || !this.enabled) return
     const time = this.context.currentTime
     switch (e.type) {
       case 'jump':
+        if (state?.unhooked ?? e.name === 'Unhooked Pop') {
+          // The fast unhooked release cuts a short fan off the tail.
+          const pop = .45 + .55 * (state?.load ?? 1)
+          this.hiss(time, 1820, 5750, .6 * pop, .009, .24, this.master, -.57 * tack)
+          this.hiss(time + .024, 680, 175, .52 * pop, .012, .32)
+          this.note(time, 152, 52, .25 * pop, .17)
+          break
+        }
         // Rail release, then a sheet of water falling away behind the board.
         this.hiss(time, 1150, 4550, 0.45, 0.036, 0.62, this.master, -tack * 0.46)
         this.hiss(time + 0.062, 320, 150, 0.58, 0.07, 0.57)
@@ -343,9 +354,9 @@ export class Soundscape {
         this.note(time, 186, 102, 0.14, 0.16, 'triangle')
         break
       case 'unhook':
-        this.hiss(time, 3170, 1280, 0.16, 0.006, 0.09)
-        this.note(time, 380, 154, 0.10, 0.11, 'triangle')
-        this.note(time + 0.044, 732, 590, 0.038, 0.08)
+        // Bar slides to the spreader first. The hook itself only clicks
+        // once the rider actually takes or returns the load.
+        this.hiss(time, 1540, 2950, .11, .016, .125)
         break
     }
   }
@@ -419,6 +430,7 @@ export class Soundscape {
       this.previousTime = -1
       this.previousAir = false
       this.previousLoop = 0
+      this.previousRide = -1
       return
     }
 
@@ -443,8 +455,28 @@ export class Soundscape {
       this.hiss(now, 490, 92, 0.79, 0.135, 0.71)
     }
 
-    const wind = volume * gust * (0.29 + 0.16 * s.tension + airspeed * 0.098)
-    this.wind.gain.gain.setTargetAtTime(wind, now, 0.14)
+    const advancing = this.previousRide >= 0 && s.time > this.previousRide && s.time - this.previousRide < .22
+    if (advancing && s.phase === 'ride' && (s.hookBlend >= .5) !== (this.previousGrip >= .5)) {
+      const latch = s.hookBlend < .5
+      this.hiss(now, 3170, 1280, .16, .006, .09)
+      this.note(now, latch ? 310 : 380, latch ? 106 : 185, .105, .11, 'triangle')
+      if (latch) this.note(now + .029, 757, 558, .055, .10)
+    }
+    const slack = flying && s.unhooked ? s.slack : 0
+    if (advancing && continuous && s.unhooked) {
+      if (slack > .4 && this.previousSlack <= .4) {
+        this.hiss(now, 3150, 550, .093, .007, .135, this.master, -.27 * s.tack)
+      } else if (slack < .22 && this.previousSlack >= .22 && s.load > .62) {
+        // Lines pick up again, independently of the board impact.
+        this.note(now, 183, 94, .091, .125, 'triangle')
+        this.hiss(now, 721, 2450, .12, .013, .135, this.master, .35 * s.tack)
+      }
+    }
+    this.previousSlack = slack
+    this.previousGrip = s.hookBlend
+    this.previousRide = s.time
+    const wind = volume * gust * (0.29 + 0.16 * s.tension + airspeed * 0.098) * (1 - .37 * slack)
+    this.wind.gain.gain.setTargetAtTime(wind, now, slack > .2 ? .037 : .14)
     this.wind.tone.frequency.setTargetAtTime(215 + 184 * s.tension + 135 * airspeed, now, 0.08)
     this.chop.gain.gain.setTargetAtTime(water * speed * 0.181 * wake, now, 0.052)
     this.chop.tone.frequency.setTargetAtTime(510 + wake * 315 + 231 * speed, now, 0.07)
@@ -460,7 +492,8 @@ export class Soundscape {
     const side = flying ? Math.tanh((spin + s.tack * roll) / 9) * 0.56 : -0.21 * s.tack + 0.11 * s.steer
     this.board.pan.setTargetAtTime(side, now, 0.056)
     this.whistle.frequency.setTargetAtTime(238 + 230 * s.tension + 123 * airspeed + 270 * pull, now, 0.087)
-    this.hum.gain.setTargetAtTime(0.004 * s.tension ** 3 + 0.014 * pull + 0.006 * s.charge, now, 0.082)
+    const strain = .004 * s.tension ** 3 + .014 * pull + .008 * water * s.load + .003 * s.hookBlend * s.tension
+    this.hum.gain.setTargetAtTime(strain * (1 - slack), now, slack > .2 ? .026 : .082)
     this.previousTime = now
     this.previousAir = flying
     this.previousLoop = s.loopProgress

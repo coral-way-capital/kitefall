@@ -1,0 +1,248 @@
+/* A moving tick marks the bar. The fill shows line tension. */
+#line-tension {
+  width: clamp(72px,10vw,164px);
+  height: 4px;
+  margin: 6px auto 0;
+  border-radius: 8px;
+  background: #03193191;
+  position: relative;
+  box-shadow: 0 1px 4px #06203673;
+}
+#line-tension,#trick { --line: var(--lime) }
+#line-tension.arms,#trick.arms { --line: #ffac79 }
+#line-tension.light,#trick.light { --line: var(--teal) }
+#line-tension b, #air-pull {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 50%;
+  background: var(--line);
+  border-radius: inherit;
+}
+#line-tension i {
+  position: absolute;
+  width: 4px;
+  height: 10px;
+  top: -3px;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow: 0 0 2px 1px #04162bb3;
+  border-radius: 2px;
+}
+#trick { border-left-color: var(--line) }
+#trick small { color: var(--line) }
+#trick #air-pull { position: absolute; bottom: 0; left: 0; height: 3px }
+#window #hook.free { color: #ffd8b5 }
+#hook { text-shadow: 0 1px 4px #021128, 0 0 8px #021128 }
+
+#touch #touch-pass.slack:not(.held), #touch-left button[data-alt=pass].slack:not(.held) {
+  background: var(--teal);
+  border-color: #d3ffff;
+  color: var(--ink);
+  box-shadow: 0 0 0 2px #94fff15e,0 0 15px #43e9d5ad;
+  text-shadow: none;
+}
+#touch.in-air #touch-edge {
+  color: white;
+  text-shadow: 0 1px 2px #021329ed;
+  background: #06203fc9;
+  border-color: #b8f2ffac;
+}
+#touch-edge::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  width: 49%;
+  bottom: 14%;
+  border-radius: 10px;
+  pointer-events: none;
+  background: linear-gradient(to right,currentColor var(--pull,0%),#01102338 var(--pull,0%));
+}
+#touch.in-air #touch-edge::after {
+  background: linear-gradient(to right,var(--teal) var(--pull,0%),#eaf7ff38 var(--pull,0%));
+}
+#touch:not(.in-air) #touch-edge:not(.held)::after,
+#touch:not(.in-air) #touch-edge[data-grip=arms]::after { display: none }
+#touch.in-air #touch-edge.held { border-color: var(--teal); box-shadow: inset 0 0 14px #80ffec42 }
+#touch.in-air #touch-edge[data-grip=arms] { border-color: #ffbf9b }
+#game.touch #hud:has(#edge-charge:not([hidden])) #tip:empty { display: none }
+
+/* The graph belongs to the scrubber, so the picture stays unobstructed
+   during riding and on exported video. */
+#film-lines {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 83px;
+  min-height: 38px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+}
+#film-lines svg { width: 21px; height: 21px }
+#film-lines[aria-pressed=true] { background: var(--lime); color: var(--ink) }
+#replay:has(#film-lines[aria-pressed=true]) .replay-hint { display: none }
+#line-study {
+  --a: #ffb178;
+  --b: #56f5df;
+  --c: #e5f8ff;
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  border-radius: 8px;
+  background: linear-gradient(115deg,#041730f5,#061f31eb);
+  padding: 12px 16px 10px;
+  font-size: 12px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+#line-caption { display:none }
+@media (max-width: 640px) and (min-height: 421px) {
+  #replay:has(#film-lines[aria-pressed=true]) .replay-title { display:none }
+  #line-caption {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    font: 400 16px/1.45 var(--headline);
+    transform: skewX(-7deg);
+    margin: -2px 0 4px 2px;
+    color: var(--paper);
+  }
+}
+#line-values, .line-times, #line-marks { display: flex; align-items: center }
+#line-values { gap: clamp(12px,2.3vw,30px); padding-bottom: 7px }
+#line-values i { font-style: normal }
+#line-values span { white-space: nowrap }
+#line-values span:nth-child(2) { color: var(--a) }
+#line-values span:nth-child(3) { color: var(--b) }
+#line-values span:nth-child(4) { color: var(--c) }
+#line-values b { font-weight: 860 }
+#line-section {
+  font-size: .96em;
+  font-weight: 850;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+  margin-right: auto;
+  color: var(--lime);
+}
+#line-chart {
+  position: relative;
+  width: 100%;
+  height: clamp(40px,9vh,84px);
+  background: repeating-linear-gradient(0deg, transparent 0,transparent calc(25% - 1px),#cce5ff1f calc(25% - 1px),#cce5ff1f 25%);
+  box-shadow: inset 0 -1px #cce5ff21;
+}
+#line-chart svg { height: 100%; width: 100%; fill: none }
+#line-chart polyline { vector-effect: non-scaling-stroke; stroke-width: 2.4; stroke-linejoin: round; stroke: var(--a) }
+#line-chart polyline + polyline { stroke: var(--b) }
+#line-chart polyline:last-child { stroke: var(--c); stroke-width: 1.65; stroke-dasharray: 5 3 }
+#line-scrub { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: ew-resize; touch-action: none }
+#line-chart:focus-within { outline: 1px solid #c9f5ff80 }
+#line-cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--lime); transform:translateX(-50%) }
+#line-cursor::before { content: ''; position: absolute; top: 0; left: -3px; height: 5px; width: 8px; background: var(--lime); clip-path: polygon(0 0,100% 0,50% 100%) }
+.line-times { margin-top: 8px; gap: 12px }
+#line-delta { margin-right: auto; white-space: nowrap; color: var(--lime) }
+#line-marks { gap: 7px }
+#line-marks button {
+  background: #bde7ff10;
+  border: 1px solid #aecbde47;
+  border-radius: 5px;
+  min-height: 34px;
+  min-width: 54px;
+  padding: 4px 11px;
+  font-size: inherit;
+}
+#line-marks [aria-current=true] { color: var(--lime); border-color: var(--lime); background:#d0fe311a }
+.fingers #film-lines, .fingers #line-marks button { min-height: 41px }
+@media (max-width: 580px) {
+  #film-lines { min-width: 42px }
+  #film-lines span { display: none }
+  #line-study { font-size: clamp(10px,2.87vw,12px); padding: 9px }
+  #line-values { gap: 8px }
+  #line-section { letter-spacing: 0 }
+  #line-marks { gap: 4px }
+  #line-marks button { padding: 4px 8px; min-width: 45px; white-space: nowrap }
+  #line-marks:has(:nth-child(5)) button { min-width: 40px; padding-inline: 4px }
+}
+@media (max-width: 360px) {
+  #line-values { gap: 5px }
+  #line-marks { gap: 3px }
+  .line-times { gap: 5px }
+  #line-marks:has(:nth-child(5)) { flex: 1 }
+  #line-marks:has(:nth-child(5)) button { flex: 1; min-width: 0; padding-inline: 2px }
+  #line-section { font-size: .9em }
+}
+@media (max-height: 480px) {
+  #line-study { font-size: 10px; padding: 6px 10px }
+  #line-values { padding-bottom: 4px }
+  #line-chart { height: 32px }
+  .line-times { margin-top: 4px }
+  #replay #line-marks button { min-height: 30px }
+}
+@media (max-height: 360px) {
+  #line-study { padding-block: 5px }
+  #line-chart { height: 26px }
+  #replay:has(#film-lines[aria-pressed=true]) .replay-title { display:none }
+}
+
+#panel .bar-entry {
+  margin: 8px 0 13px;
+  padding: 12px 14px;
+  background: #123548;
+  border-left: 3px solid var(--teal);
+  border-radius: 0 6px 6px 0;
+}
+#panel .bar-entry .setting-value { color: var(--teal) }
+.bar-report .eyebrow { display: flex; gap: 7px; align-items: center; color: var(--lime) }
+#panel .bar-report p { margin: 13px 0 17px }
+.bar-cuts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px }
+.bar-cuts .bar-row {
+  display: flex; flex-direction:column;
+  gap: 4px; padding: 0 0 10px;
+  border-radius: 7px;
+  align-items:center;
+  border: 1px solid #86bbca49;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  line-height: 1.3;
+  font-size: clamp(10px, 2.8vw, 13px);
+  background-color: #0a2b42;
+}
+.bar-row strong { color: #fff; font: 400 clamp(20px, 6vw, 28px)/1.25 var(--headline); transform: skewX(-8deg) }
+.bar-row b { color: var(--teal); margin-top: 3px; letter-spacing: -.02em }
+.bar-row:first-child b { color: var(--lime) }
+.bar-photo { position:relative; display:block; width:100%; aspect-ratio: 1; background:#556b7c }
+.bar-photo canvas { width:100%; height:100%; position:absolute; inset:0 }
+.bar-photo .icon {
+  position:absolute; bottom:5px; right:5px; color:white;
+  width:25px; height:25px;
+  border-radius:50%; background-color:#051728ad;
+  padding: 5px;
+}
+#panel .bar-row:is(:hover,:focus-visible) { background:#103850; border-color:var(--teal) }
+#touch #touch-edge[data-alt=bar].cue { border-color: var(--lime) }
+
+@media (max-aspect-ratio:4/5) {
+  /* The hands in a raley can span the whole screen. Align height with
+     the trick name above the rider, including on a reversed tack. */
+  #game.touch #hud:has(#trick:not([hidden])) #air-stats { top:max(19%,115px) }
+  #game.touch #hud #trick { max-width: min(61%,calc(100% - var(--left) - var(--right) - 86px)) }
+  #game.touch.heat #hud:has(#trick:not([hidden])) #air-stats { top: max(21%,calc(var(--gap) + 136px)) }
+  #game.touch.heat #hud:has(#field.open-list) #air-stats { display:none }
+}
+@media (max-height: 510px) and (aspect-ratio > 4/5) {
+  #panel:has(.bar-report) { width:min(720px,96%) }
+  #panel .bar-report { display:grid; grid-template-columns: 6fr 5fr; column-gap:16px; align-items:center }
+  .bar-report .eyebrow,.bar-report .bar-cuts { grid-column: 1 }
+  .bar-report .bar-cuts { grid-row: 2/5 }
+  #panel .bar-report p { grid-column: 2; font-size:12px; margin: 0 0 9px }
+  #panel .bar-report p:first-of-type { grid-row:1/3 }
+  #panel .bar-report .action-stack { grid-column:2; grid-row:4 }
+  #panel .bar-report .bar-row { font-size:11px; gap:1px; padding-bottom:5px }
+  .bar-report .bar-row strong { font-size:21px }
+  .bar-report .eyebrow { font-size:10px }
+}

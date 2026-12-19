@@ -6,7 +6,7 @@ export const firstRide = [
   { id:'boost', speed:1, cue:'Hold Edge until it turns white. Let go to jump.' },
   { id:'mega', speed:.5, cue:'Release Edge, then tap Loop as you rise.' },
   { id:'combo', speed:.5, cue:'After takeoff, tap Loop then Back.' },
-  { id:'kgb', speed:.25, cue:'Unhooked. Release Edge, tap Back, then Pass.' },
+  { id:'kgb', speed:.25, cue:'Pop low. Tap Back, then Pass as the lines go slack.' },
 ].map((stage, index) => ({ ...stage, index, lesson:tricks.find(t=>t.id===stage.id)! }))
 
 export type FirstStep = typeof firstRide[number]

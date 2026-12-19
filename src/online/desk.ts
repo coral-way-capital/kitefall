@@ -118,7 +118,7 @@ export class Desk {
       this.looking = undefined
       if (this.heat) this.heat.synced = false
     }
-    if (this.socket.status === 'lost') {
+    if (this.socket.status === 'lost' || this.socket.status === 'update') {
       this.reset()
       this.hooks.surface()
     }
@@ -349,6 +349,11 @@ export class Desk {
         <a class="primary net-visit" href="${gameAddress}?play=${this.tab}" target="_blank" rel="noopener noreferrer">Open Kitefall online ${icon('share')}</a>`)
       return
     }
+    if (this.socket.status === 'update') {
+      panel('New competition rules', `<p>Reload Kitefall to use the same physics as the judges. Your personal records stay here.</p>
+        <div class="net-actions">${button('net-update', 'Reload game', 'restart', 'primary')}${button('net-exit','Menu','home')}</div>`)
+      return
+    }
     if (this.socket.status === 'lost') {
       panel('Connection lost', `<p>The judges are unavailable. Reconnect or return to offline play.</p>
         <div class="net-actions">${button('net-retry', 'Retry', 'restart', 'primary')}${button('net-exit','Menu','home')}</div>`)
@@ -446,6 +451,7 @@ export class Desk {
         return
       case 'net-rematch': this.socket.send({ type: 'rematch' }); return
       case 'net-start': this.socket.send({ type: 'start' }); return
+      case 'net-update': if (this.socket.status === 'update') location.reload(); return
       case 'net-retry': this.socket.close(); this.cup = undefined; this.open(this.tab); return
       case 'net-back': this.leave(); this.open(); return
       case 'net-exit': return this.exit()

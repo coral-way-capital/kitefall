@@ -22,6 +22,42 @@ export function kiteAxes(s: RideState, axis: THREE.Vector3, x: THREE.Vector3, y:
   y.crossVectors(axis, x).normalize()
 }
 
+/** Loaded lines carry the bar with the unhooked rider. During a transfer
+ * the kite coasts through the window while the rider travels toward it.
+ * Axis is the normalized direction of pull supplied by kiteAxes. */
+export function kiteCenter(s: RideState, rider: Rider, size: number, center: THREE.Vector3, axis: THREE.Vector3) {
+  const loose = s.slack
+  const follow = s.hookBlend * (.85 - .48 * loose)
+  center.subVectors(rider.barCenter, rider.harness)
+  const reach = center.dot(axis)
+  // Carry only a little lateral hand motion up a twenty-metre line set.
+  // The bowed lines have a shorter chord when the board catches the kite.
+  center.multiplyScalar(.19 * follow).add(rider.harness)
+    .addScaledVector(axis, lineLength(size) + .81 * follow * reach - .34 * loose * loose)
+}
+
+/** Use the same rig pose for the mesh and wing-mounted cameras. */
+export function kitePose(s: RideState, rider: Rider, size: number, center: THREE.Vector3,
+  axis: THREE.Vector3, span: THREE.Vector3, chord: THREE.Vector3) {
+  kiteAxes(s, axis, span, chord)
+  kiteCenter(s, rider, size, center, axis)
+  // Hauling the rear leaders rotates the trailing edge toward the bar.
+  // A momentary release lets the kite pitch forward onto the front bridle.
+  const pitch = (.56 - s.sheet) * .186 - s.trim * .047 + .132 * s.slack
+  chord.multiplyScalar(Math.cos(pitch)).addScaledVector(axis, Math.sin(pitch))
+  axis.crossVectors(span, chord)
+}
+
+/** Gravity and the downwind bow of the lines, perpendicular to the pull. */
+export function lineBow(s: RideState, out: THREE.Vector3) {
+  const wind = .21 + .007 * s.wind
+  const along = s.ky + s.kz * wind
+  out.set(s.kx * along, s.ky * along - 1, s.kz * along - wind)
+  const slack = s.slack
+  const depth = .018 + .48 * (1 - s.tension) ** 2 + slack * (1.16 + .26 * slack)
+  return out.setLength(depth)
+}
+
 // u travels from wingtip to wingtip. v travels from the inflated nose
 // to the scalloped trailing edge. The local +Z axis points along the lines.
 function surface(u: number, v: number, inset = 0) {
@@ -133,6 +169,13 @@ export class RaceSails {
   }
 }
 
+// Concentrate segments at the bar and the tips, where an action camera
+// can see the bend up close. The other racers keep a compact line set.
+const cableSamples = (n: number) => Array.from({ length: n + 1 }, (_, i) =>
+  .5 * (i / n) + .25 * (1 - Math.cos(Math.PI * i / n)))
+const localSamples = cableSamples(16)
+const remoteSamples = cableSamples(8)
+
 export class Kite {
   readonly rig = new THREE.Group()
   readonly lines: THREE.LineSegments
@@ -142,17 +185,22 @@ export class Kite {
   })
   private readonly clock = { value: 0 }
   private readonly flutter = { value: 0 }
+  private readonly pressure = { value: 0 }
   private style: Gear = 'Coral'
   private readonly axis = new THREE.Vector3()
   private readonly x = new THREE.Vector3()
   private readonly y = new THREE.Vector3()
   private readonly basis = new THREE.Matrix4()
   private readonly cable: THREE.BufferAttribute
+  private readonly samples: number[]
   private readonly point = new THREE.Vector3()
   private readonly end = new THREE.Vector3()
   private readonly tips = [surface(-1, 0.94), surface(1, 0.94)]
   private readonly bridles = [new THREE.Vector3(-1.84, -0.28, -3.35), new THREE.Vector3(1.84, -0.28, -3.35)]
   private readonly fork = new THREE.Vector3()
+  private readonly bow = new THREE.Vector3()
+  private skew = 0
+  private drift = 0
 
   constructor(scene: THREE.Object3D, private readonly shared?: RaceSails) {
     this.fabric.map = shared ? shared.texture(this.style) : canopyPrint(this.style)
@@ -171,7 +219,8 @@ export class Kite {
       `)
       shader.uniforms.uSailTime = this.clock
       shader.uniforms.uLuff = this.flutter
-      shader.vertexShader = 'uniform float uSailTime, uLuff;\n' + shader.vertexShader.replace(
+      shader.uniforms.uPressure = this.pressure
+      shader.vertexShader = 'uniform float uSailTime, uLuff, uPressure;\n' + shader.vertexShader.replace(
         '#include <begin_vertex>', /* glsl */ `
           vec3 transformed = position;
           float span = (uv.x - 0.5) * 6.2831853;
@@ -179,7 +228,11 @@ export class Kite {
           float aft = 1.0 - uv.y;
           float flap = sin(5.0 * span + 11.3 * uSailTime + 8.0 * aft)
                      + 0.45 * sin(19.0 * span - 21.1 * uSailTime);
-          transformed.z += uLuff * cell * cell * aft * aft * flap;
+          // The inflated leading edge and struts stay rigid. Cloth between
+          // the struts fills under load and ripples aft on the release.
+          float panel = cell * cell * aft;
+          transformed.z += panel * (uPressure * (1. - aft) + uLuff * aft * flap);
+          transformed.y -= panel * aft * uLuff * (.5 + .27 * flap);
         `)
     }
     if (!this.fabric.map) this.fabric.color.set(gear[this.style][0])
@@ -199,7 +252,8 @@ export class Kite {
     // Two rear steering lines and the two front lines which split above the trim.
     const geometry = new THREE.BufferGeometry()
     const colors: number[] = []
-    const segments = 8
+    this.samples = shared ? remoteSamples : localSamples
+    const segments = this.samples.length - 1
     for (const color of [0xc92519, 0x132437, 0x1d2633, 0x1d2633, 0x191d25]) {
       const c = new THREE.Color(color)
       for (let i = 0; i < 2 * segments; i++) colors.push(c.r, c.g, c.b)
@@ -226,37 +280,50 @@ export class Kite {
     if (!!previous !== !!this.fabric.map) this.fabric.needsUpdate = true
   }
 
-  private line(index: number, from: THREE.Vector3, to: THREE.Vector3, slack: number) {
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8
+  private line(index: number, from: THREE.Vector3, to: THREE.Vector3, depth: number) {
+    const segments = this.samples.length - 1
+    for (let i = 0; i <= segments; i++) {
+      const t = this.samples[i]
+      const arc = 4 * t * (1 - t) * depth
+      // More of the loose line hangs near the bar during the pass. The
+      // asymmetric bow straightens from the wing as the pull comes back.
+      const shift = 1 - 2 * t
       this.point.lerpVectors(from, to, t)
-      const bend = 4 * t * (1 - t) * slack
+        .addScaledVector(this.bow, arc * (1 + this.skew * shift))
+        .addScaledVector(this.x, arc * shift * this.drift)
       const { x, y, z } = this.point
-      const vertex = index * 16 + i * 2
-      if (i > 0) this.cable.setXYZ(vertex - 1, x, y - bend, z - bend * 0.23)
-      if (i < 8) this.cable.setXYZ(vertex, x, y - bend, z - bend * 0.23)
+      const vertex = 2 * (index * segments + i)
+      if (i > 0) this.cable.setXYZ(vertex - 1, x, y, z)
+      if (i < segments) this.cable.setXYZ(vertex, x, y, z)
     }
   }
 
   update(state: RideState, rider: Rider, size: number) {
     const axis = this.axis
-    kiteAxes(state, axis, this.x, this.y)
+    kitePose(state, rider, size, this.rig.position, axis, this.x, this.y)
     this.clock.value = state.time
-    this.flutter.value = .009 + .057 * (1 - state.tension)
+    this.flutter.value = .006 + .041 * (1 - state.tension) + .067 * state.slack
+    this.pressure.value = .21 * (state.tension - .62) - .32 * state.slack
     this.rig.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.x, this.y, axis))
-    this.rig.position.copy(rider.harness).addScaledVector(axis, lineLength(size))
     this.rig.scale.setScalar(Math.sqrt(size / 9))
     this.rig.updateMatrixWorld(true)
 
-    const sag = 0.04 + 0.75 * (1 - state.tension) ** 2
-    this.fork.copy(rider.barCenter).addScaledVector(axis, 1.26)
+    const depower = rider.depower
+    lineBow(state, this.bow)
+    this.skew = state.slack * (.34 + .17 * state.barPull)
+    this.drift = .25 * state.slack * Math.sin(8.3 * state.airTime) * state.tack
+    // The trim line points at the centre of the front bridle even when
+    // sheeting rotates the canopy. Its length stays fixed as the V sags.
+    this.fork.lerpVectors(this.bridles[0], this.bridles[1], .5).applyMatrix4(this.rig.matrixWorld)
+      .sub(depower).normalize().addScaledVector(this.bow, .19).setLength(1.03).add(depower)
+    const rear = 1 + .67 * (1 - state.sheet)
     for (let i = 0; i < 2; i++) {
       this.end.copy(this.tips[i]).applyMatrix4(this.rig.matrixWorld)
-      this.line(i, i === 0 ? rider.barLeft : rider.barRight, this.end, sag)
+      this.line(i, i === 0 ? rider.barLeft : rider.barRight, this.end, rear)
       this.end.copy(this.bridles[i]).applyMatrix4(this.rig.matrixWorld)
-      this.line(i + 2, this.fork, this.end, sag * 0.7)
+      this.line(i + 2, this.fork, this.end, .74)
     }
-    this.line(4, rider.barCenter, this.fork, 0)
+    this.line(4, depower, this.fork, .006)
     this.cable.needsUpdate = true
   }
 }

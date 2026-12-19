@@ -36,7 +36,7 @@ function reconstruct(tape: RankedReplay, frames?: Frame[], chapters = [0]) {
     if (!Number.isInteger(count) || count < 1 || count + run.tick > tape.tick) throw new Error('Invalid heat length')
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid controls')
     for (const [key,value] of Object.entries(input)) {
-      const valid = key === 'steer' || key === 'kite' ? Number.isFinite(value) && Math.abs(value) <= 1 :
+      const valid = key === 'steer' || key === 'kite' || key === 'sheet' ? Number.isFinite(value) && Math.abs(value) <= 1 :
         key === 'roll' || key === 'spin' ? [0,1,-1].includes(value) :
         ['edge','loop','grab','boardOff','unhook','pass','tack'].includes(key) && typeof value === 'boolean'
       if (!valid) throw new Error('Invalid controls')

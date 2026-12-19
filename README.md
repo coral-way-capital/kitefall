@@ -6,6 +6,19 @@
 
 Launch off the Gulf chop at Progreso, throw a KGB in Taíba Lagoon or race five friends between the gates at sunset in Los Lances. Kitefall is a Three.js kiteboarding game with a fixed-step simulation, articulated riders and a shared set of judging rules for solo and online competition.
 
+## Hooked in and unhooked
+
+[**Ride Bar control**](https://kitefall.coralwaycapital.com/?play=bar) · [Watch the 42-second comparison](https://github.com/coral-way-capital/kitefall/releases/latest/download/Kitefall-Lines.mp4)
+
+The lesson follows one run from a hooked boost through a raley, a handle pass and a rehook. Open it from **Controls → Bar control** or pause on the water in Free ride. Tap a shot in your results to inspect the line tension and scrub through the exact frame you changed hands.
+
+[![Two jumps at Progreso on the same 10 m² kite. A hooked boost reached 19.4 m and a low unhooked raley reached 3.0 m.](docs/bar-control.webp)](https://kitefall.coralwaycapital.com/?play=bar)
+
+- **Hooked in** · The harness carries the load. Hold **Space**, pull in with **I** near full power and release **Space**. Holding the bar all the way in for the entire approach costs speed. **O** eases the bar out.
+- **Unhooked** · Tap **U** on the water. Keep the kite low and release after a shorter edge. Let your arms extend for a raley. **I** now brings your hips in toward the bar. Tap **F** on slack to transfer it. A single tap also starts the pull, so you can play with one thumb on each side.
+- **On a phone** · Slide **Edge** down near full, then lift. In the air it becomes **Pull**. Hold it and tap the **Pass** beside the stick with your other thumb. Slide **Pull** up to extend. Tap **Hook** on the water to get back in.
+- **Trim** · Pick Balanced, Depower or Power in the spot menu or Settings. Trim changes take effect while cruising hooked in. **PWR** and **DEP** beside the kite size show the applied setting. World Tour and online events use Balanced for everyone.
+
 ## Play on a phone
 
 <a href="https://kitefall.coralwaycapital.com/"><img align="right" width="150" src="docs/phone.png" alt="Scan to play Kitefall"></a>
@@ -79,6 +92,8 @@ The board starts planing automatically. Touch players use a steering stick and t
 | Carve left or right | A / D or ← / → | Left stick horizontally |
 | Raise or dive the kite | W / S or ↑ / ↓ | Left stick vertically |
 | Load the edge and release to jump | Space | A |
+| Sheet in or draw the bar to your hip | I | Right stick down |
+| Ease the bar out or extend your arms | O | Right stick up |
 | Loop the kite | Shift or L | Right trigger |
 | Back roll / front roll | Q / E | Left / right bumper |
 | Backside / frontside spin | Z / X | Right stick left / right |
@@ -89,6 +104,7 @@ The board starts planing automatically. Touch players use a steering stick and t
 | Switch tack | T | D-pad left |
 | Change camera | C | D-pad up |
 | Replay the last jump | R | D-pad right |
+| Inspect line data during a replay | G | X |
 | Trick book | K | D-pad down |
 | Pause | Esc or P | Start |
 
@@ -102,7 +118,7 @@ While riding, press **C** once from **Chase** to get down to **Waterline**. Cycl
 
 ![On the water in Progreso, a board off, a sunset race and the canopy from above](docs/kit.webp)
 
-**Replay** · Press **D** for automatic camera cuts and speed changes. Use **Space** to pause, **← / →** to step, and drag to orbit. Scroll or pinch to zoom. Download a PNG or record a full jump with sound in browsers that support canvas recording. On supported phones, choose **Share photo** or **Share video**, review the file and tap **Share** to open the system chooser. Use **↑ / ↓** to skip between highlights in shared replays. Select **Ride card** on the results screen to save a 1080 × 1350 image with a real action frame and your score.
+**Replay** · Tap the line graph or press **G** to see tension, bar position and kite angle. Unhooked jumps show slack and pull alongside tension. Drag the graph or select a marked moment to pause there. Press **D** for automatic camera cuts and speed changes. Use **Space** to pause, **← / →** to step, and drag to orbit. Scroll or pinch to zoom. Download a PNG or record a full jump with sound in browsers that support canvas recording. On supported phones, choose **Share photo** or **Share video**, review the file and tap **Share** to open the system chooser. Use **↑ / ↓** to skip between highlights in shared replays. Select **Ride card** on the results screen to save a 1080 × 1350 image with a real action frame and your score.
 
 ## Read the water
 
@@ -113,7 +129,7 @@ While riding, press **C** once from **Chase** to get down to **Waterline**. Cycl
 | Big Bay, South Africa | 36 kn | 8 m² | Steep chop and rolling kickers for height |
 | Los Lances, Spain | 29 kn | 9 m² | Small swell and fast reaches at sunset |
 
-Select a location at the upper left to change the spot or kite size. Small kites turn faster. Large kites offer more lift until gusts overpower the edge. Release on a rising wave face when the kicker cue appears. For manual control, turn kite assist off in Settings, raise the kite late in your edge load and ease it down as you land. Keep the kite lower for an unhooked pass.
+Select a location at the upper left to change the spot, kite size or trim. Small kites turn faster. Large kites offer more lift until gusts overpower the edge. Release on a rising wave face when the kicker cue appears. For manual control, turn kite assist off in Settings, raise the kite late in your edge load and ease it down as you land. Keep the kite lower for an unhooked pass.
 
 Kitefall uses stylized physics, fictionalized coastlines and simulated winds. Real-world kiteboarding requires qualified instruction and suitable conditions.
 

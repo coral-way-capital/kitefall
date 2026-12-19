@@ -35,6 +35,8 @@ async function page(touch = true) {
     if (/^(http|ws)/.test(r.url())) issues.add('Request from single-file game ' + r.url())
   })
   await p.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window)
+    window.movesReady = () => new Promise(resolve=>frame(()=>frame(resolve)))
     let now = 0, callbacks = []
     window.requestAnimationFrame = callback => callbacks.push(callback)
     performance.now = () => now
@@ -172,6 +174,147 @@ function url(params) {
   return u.href
 }
 
+async function barControl() {
+  const p = await page()
+  const cdp = safari ? null : await p.context().newCDPSession(p)
+  const contacts = new Map()
+  const read = selector=>p.locator(selector).textContent()
+  const finger = async (id,selector,dy=0)=>{
+    const xy = await p.locator(selector).evaluate(node=>{
+      const r = node.getBoundingClientRect()
+      const x = r.left + r.width/2, y = r.top + r.height/2
+      if (!node.contains(document.elementFromPoint(x,y))) throw Error('Inaccessible '+node.id)
+      return {x,y}
+    })
+    xy.y += dy
+    const move = contacts.has(id)
+    contacts.set(id,{ ...xy, id, selector })
+    if (cdp) {
+      await cdp.send('Input.dispatchTouchEvent',{type:move?'touchMove':'touchStart',
+        touchPoints:[...contacts.values()].map(({x,y,id})=>({x,y,id}))})
+      if (move) await p.evaluate(()=>window.movesReady())
+    } else await p.locator(selector).dispatchEvent(move?'pointermove':'pointerdown',{
+      pointerId:id, buttons:1, pointerType:'touch',clientX:xy.x,clientY:xy.y,
+    })
+  }
+  const release = async ()=>{
+    if (cdp) await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    else for (const {x,y,id,selector} of contacts.values()) await p.locator(selector).dispatchEvent('pointerup',{
+      pointerId:id, pointerType:'touch',clientX:x,clientY:y,
+    })
+    contacts.clear()
+  }
+  const tap = async selector=>{ await p.tap(selector); await advance(p,60) }
+  async function charge(ms) { await finger(2,'#touch-edge'); await advance(p,ms) }
+  async function land(index) {
+    for (let i=0;i<22 && !await p.locator('#result-stamp').isVisible();i++) await advance(p,980)
+    const stamp = await read('#result-stamp')
+    assert.match(stamp,/Step complete/,stamp)
+    assert.ok((await read('#mode-name')).endsWith(index+'/4'))
+  }
+  try {
+    await open(p)
+    await choose(p,sizes[0])
+    await tap('#spot-choice')
+    assert.match(await read('[data-key=trim]'),/Balanced/)
+    await tap('[data-key=trim]')
+    assert.match(await read('[data-key=trim]'),/Power/)
+    await tap('[data-key=trim]')
+    assert.match(await read('[data-key=trim]'),/Depower/)
+    await tap('#panel .panel-bottom [data-do=close]')
+    await tap('#home [data-do=settings]')
+    assert.match(await read('[data-key=trim]'),/Depower/)
+    await tap('[data-key=trim]')
+    assert.match(await read('[data-key=trim]'),/Balanced/)
+    await tap('#panel .panel-bottom [data-do=close]')
+    await tap('#home [data-do=controls]')
+    await tap('[data-do=bar-school]')
+    assert.match(await read('#mode-name'),/Bar control/)
+    await open(p,url({play:'bar'}))
+    await choose(p,sizes[0])
+    await advance(p,550)
+    await check(p,'bar-start',sizes[0])
+    await charge(1330)
+    assert.notEqual(await read('#edge-word'),'Release')
+    await check(p,'bar-in',sizes[0])
+    await finger(2,'#touch-edge',26)
+    await advance(p,275)
+    assert.equal(await read('#edge-word'),'Release')
+    assert.ok(parseFloat(await p.locator('#line-tension i').evaluate(el=>el.style.left))>89)
+    await release()
+    await advance(p,180)
+    assert.equal(await read('#edge-word'),'Pull')
+    await land(2)
+    await tap('#touch-unhook')
+    await advance(p,530)
+    assert.equal(await read('#hook'),'Unhooked')
+    await charge(1100)
+    await release()
+    await advance(p,860)
+    assert.match(await read('#trick-name'),/Raley/)
+    assert.equal(await read('#air-label'),'Slack')
+    assert.equal(await p.locator('#touch-pass.slack, #touch-pass.cue, #touch-turn.slack').count(),0)
+    await check(p,'bar-extend',sizes[0])
+    await land(3)
+    await choose(p,sizes[1])
+    await charge(1100)
+    await release()
+    await advance(p,560)
+    await finger(1,'#touch-edge')
+    await advance(p,260)
+    assert.match(await read('#tip'),/Pass now/)
+    assert.equal(await p.locator('#touch-pass.slack').count(),1)
+    await check(p,'bar-window',sizes[1])
+    await finger(2,'#touch-turn')
+    await advance(p,105)
+    await release()
+    await advance(p,360)
+    await check(p,'bar-change',sizes[1])
+    await land(4)
+    await tap('#touch-unhook')
+    await advance(p,500)
+    assert.equal(await p.locator('.bar-row:not(.headings)').count(),3,await read('#panel'))
+    await check(p,'bar-report',sizes[1])
+    await choose(p,sizes[0])
+    await check(p,'bar-report',sizes[0])
+    assert.equal(await p.locator('[data-do=bar-clip] canvas').count(),3)
+    for (const cut of ['0','1']) {
+      await tap('[data-do=bar-clip][data-cut="'+cut+'"]')
+      assert.equal(await read('#line-secondary'),cut === '0' ? 'Sheet' : 'Slack')
+      await tap('#replay [data-do=close]')
+    }
+    await tap('[data-do=bar-clip][data-cut="2"]')
+    assert.equal(await read('#line-marks [aria-current]'),'Pass')
+    assert.match(await read('#line-caption'),/Blind Judge/)
+    assert.equal(await p.locator('.replay-title').isVisible(),false)
+    await check(p,'bar-detail',sizes[0])
+    for (const size of [sizes[2], sizes[3], sizes[10],sizes[12],sizes[19]]) {
+      await choose(p,size)
+      await check(p,'bar-detail',size)
+    }
+    await choose(p,sizes[1])
+    await advance(p,100)
+    await check(p,'bar-detail',sizes[1])
+    await tap('#replay [data-do=close]')
+    await tap('#panel .action-stack [data-do=close]')
+    assert.equal(await read('#mode-name'),'Free ride')
+    assert.equal(await read('#hook'),'Hooked in')
+    assert.ok(!await p.locator('#practice-speed').isVisible())
+    const total = await read('#score-total')
+    for (const title of ['Bar control','Free ride']) {
+      await tap('#hud [data-do=pause]')
+      await tap('[data-do=bar-toggle]')
+      assert.ok((await read('#mode-name')).startsWith(title))
+      assert.equal(await read('#score-total'),total)
+      assert.ok(await p.locator('#replay-last').isVisible())
+    }
+    console.log('Bar control · hooked boost, raley, manual hip pull, catch, rehook and review passed')
+  } finally {
+    if (dest && !p.isClosed()) await snap(p,'bar-last')
+    await p.close()
+  }
+}
+
 async function tutorial() {
   const p = await page()
   const cdp = safari ? null : await p.context().newCDPSession(p)
@@ -298,6 +441,23 @@ async function tutorial() {
       await tap('#replay-last')
       await camera('#replay')
       await check(p,'replay'+n,layout)
+      await tap('#film-lines')
+      assert.equal(await read('#line-secondary'), n===3 ? 'Slack' : 'Sheet')
+      assert.equal(await p.locator('#line-chart polyline[points]').count(),3)
+      const goal = n===3 ? 'Pass' : 'Catch'
+      await tap('#line-marks button:text-is("'+goal+'")')
+      assert.equal(await read('#line-marks [aria-current]'),goal)
+      const paused = await read('#film-time')
+      await advance(p,280)
+      assert.equal(await read('#film-time'),paused)
+      await check(p,'trace'+n,layout)
+      if (n===3) {
+        assert.match(await read('#line-section'),/hip/)
+        await tap('#line-marks button:text-is("Slack")')
+        assert.ok(parseFloat(await read('#film-time')) < parseFloat(paused))
+      }
+      await tap('#line-marks button:text-is("Pop")')
+      assert.equal(await read('#line-delta'),'0.00 s')
       if (n===3) {
         for (const d of sizes.slice(0,8)) {
           await choose(p,d)
@@ -305,6 +465,8 @@ async function tutorial() {
         }
         await choose(p,layout)
       }
+      await tap('#film-lines')
+      assert.equal(await p.locator('#line-study').isVisible(),false)
       await tap('#replay [data-do=close]')
     }
     await tap('#result-stamp .new-move')
@@ -347,9 +509,12 @@ async function desktop() {
 
 
 try {
-  if (!process.env.MOBILE_QUICK) await layout()
-  await desktop()
-  await tutorial()
+  if (!process.env.BAR_ONLY) {
+    if (!process.env.MOBILE_QUICK) await layout()
+    await desktop()
+    await tutorial()
+  }
+  await barControl()
   console.log(`${count} mobile layout checks in ${safari?'WebKit':'Chromium'}`)
   if (issues.size) throw new Error([...issues].join('\n'))
 } finally {

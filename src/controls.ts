@@ -4,6 +4,7 @@ import { Buttons } from './input/buttons'
 import { Touch } from './input/touch'
 
 const keyMap: Record<string, string> = {
+  KeyI: 'sheetIn', KeyO: 'sheetOut',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   Space: 'edge', ShiftLeft: 'loop', ShiftRight: 'loop', KeyL: 'loop',
@@ -35,6 +36,7 @@ export class Controls {
   private analogX = 0
   private analogY = 0
   private spin = 0
+  private bar = 0
 
   constructor(root: HTMLElement) {
     this.touch = new Touch(root, this.buttons, action => {
@@ -67,7 +69,7 @@ export class Controls {
     if (wasCharging && !this.buttons.holding('edge')) this.onCancelCharge?.()
     this.previousButtons = []
     this.pad = null
-    this.analogX = this.analogY = this.spin = 0
+    this.analogX = this.analogY = this.spin = this.bar = 0
     if (this.device === 'pad') this.device = initialDevice()
   }
 
@@ -88,6 +90,10 @@ export class Controls {
     this.analogX = axis(pad.axes[0] || 0)
     this.analogY = axis(pad.axes[1] || 0)
     this.spin = Math.abs(pad.axes[2] || 0) > .52 ? Math.sign(pad.axes[2]) : 0
+    // Pull the right stick towards the rider to sheet in. Leave some
+    // room around the horizontal so a spin doesn't tug on the bar.
+    const bar = pad.axes[3] || 0
+    this.bar = Math.abs(bar) < Math.abs(pad.axes[2] || 0) * .4 ? 0 : axis(bar)
     // Stick drift on a paired pad must not hide the phone's controls.
     if (!previousMotion && this.padMoving() &&
         !this.touch.active && !this.keys.size) this.device = 'pad'
@@ -105,7 +111,7 @@ export class Controls {
   }
 
   private padMoving() {
-    return !!this.spin || Math.hypot(this.analogX, this.analogY) > .16
+    return !!this.spin || Math.abs(this.bar) > .16 || Math.hypot(this.analogX, this.analogY) > .16
   }
 
   rumble(strength: number, duration: number) {
@@ -129,6 +135,8 @@ export class Controls {
     return {
       steer: x || (active ? direction?.x ?? stick.x : pad ? this.analogX : 0),
       kite: y || (active ? direction?.y ?? stick.y : pad ? -this.analogY : 0),
+      sheet: Number(buttons.has('sheetIn')) - Number(buttons.has('sheetOut')) ||
+        (pad ? this.bar : this.touch.sheet),
       edge: buttons.has('edge'), loop: buttons.has('loop'), grab: buttons.has('grab'),
       spin: Number(buttons.has('spinFront')) - Number(buttons.has('spinBack')) || (pad ? this.spin : 0),
       roll: Number(buttons.has('front')) - Number(buttons.has('back')),
@@ -140,7 +148,7 @@ export class Controls {
   release() {
     this.keys.clear()
     this.buttons.clear()
-    this.analogX = this.analogY = this.spin = 0
+    this.analogX = this.analogY = this.spin = this.bar = 0
     this.touch.clear()
   }
 }

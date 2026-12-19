@@ -74,7 +74,17 @@ export function panel(title: string, body: string, wide = false, canClose = true
   element.scrollTop = 0
 }
 
-export function settingsPanel(settings: Settings, home: boolean, competition = false, mobile = '') {
+function trimSetting(trim: Settings['trim'], wait = false) {
+  const name = trim > 0 ? 'Power' : trim < 0 ? 'Depower' : 'Balanced'
+  const effect = trim > 0 ? 'More drive and lift. Heavier pull at the bar.'
+    : trim < 0 ? 'Lighter on your arms. Less speed and lift.' : 'Standard bar pressure for your kite size.'
+  return `<button class="setting" data-do="option" data-key="trim">
+    <span>Kite trim<small>${effect}${wait ? ' Changes apply when you ride hooked in.' : ''}</small></span>
+    <span class="setting-value">${name}${icon('next')}</span>
+  </button>`
+}
+
+export function settingsPanel(settings: Settings, home: boolean, competition = false, mobile = '', waiting = false) {
   const row = (setting: keyof Settings, name: string, value: string | boolean, caption = '') => {
     const toggle = typeof value === 'boolean'
     const control = toggle ? '<span class="switch"></span>' : `<span class="setting-value">${value}${icon('next')}</span>`
@@ -95,8 +105,9 @@ export function settingsPanel(settings: Settings, home: boolean, competition = f
     row('hints', 'Riding hints', settings.hints),
     competition ? '' : row('ghost', 'Kitecross ghost', settings.ghost, 'Race your best time at each spot.'),
     row('knots', 'Board speed', settings.knots ? 'Knots' : 'km/h'),
-    competition ? '<p>Kite assist and size are fixed for competition.</p>' : row('assist', 'Kite assist', settings.assist, settings.assist
-      ? 'Automatic send and landing redirect.' : 'Manual send and redirect. Use kite controls.'),
+    competition ? '' : trimSetting(settings.trim,waiting),
+    competition ? '<p>Kite assist, size and trim are fixed for competition.</p>' : row('assist', 'Kite assist', settings.assist, settings.assist
+      ? 'Helps with unhooking, the send and landing.' : 'You control the send, release and redirect.'),
     `<div class="panel-bottom">
       ${button('controls', 'Controls', 'controls')}
       ${button('close', home ? 'Done' : 'Back', 'check', 'primary')}
@@ -114,6 +125,7 @@ export function cycleSetting(settings: Settings, key: keyof Settings, delta = 1)
     case 'gear': settings.gear = next(gearKeys, settings.gear); break
     case 'quality': settings.quality = next(['auto', 'high', 'low'] as const, settings.quality); break
     case 'spot': settings.spot = next(spotKeys, settings.spot); settings.kiteSize = 0; break
+    case 'trim': settings.trim = next([-1,0,1] as const, settings.trim); break
     case 'kiteSize': settings.kiteSize = next([0, 7, 8, 9, 10, 12], settings.kiteSize); break
     case 'music':
       settings.music = !settings.music
@@ -123,7 +135,7 @@ export function cycleSetting(settings: Settings, key: keyof Settings, delta = 1)
   }
 }
 
-export function spotPanel(spot: Spot, size: number) {
+export function spotPanel(spot: Spot, size: number, trim: Settings['trim']) {
   const list = spotKeys.map(key => {
     const place = spots[key]
     return `<button class="choice ${key} ${spot === key ? 'selected' : ''}" data-do="location" data-location="${key}" aria-pressed="${spot === key}">
@@ -137,6 +149,7 @@ export function spotPanel(spot: Spot, size: number) {
       <span>Kite size<small>Smaller kites loop faster. Larger kites add lift.</small></span>
       <span class="setting-value">${size ? size + ' m²' : 'Auto · ' + spots[spot].size + ' m²'} ${icon('next')}</span>
     </button>
+    ${trimSetting(trim)}
     <div class="panel-bottom">${button('close', 'Done', 'check', 'primary')}</div>`)
 }
 
@@ -144,24 +157,29 @@ export function controlsPanel(device: Device, home = false) {
   const devices = { keys: 'Keyboard', pad: 'Gamepad', touch: 'Touch' }
   const tabs = Object.entries(devices).map(([key, text]) =>
     `<button class="${device === key ? 'selected' : ''}" data-do="device" data-device="${key}">${text}</button>`)
-  const table = Object.entries(actions).filter(([id]) => !['up', 'down', 'left', 'right'].includes(id)).map(([id, item]) =>
+  const table = Object.entries(actions).filter(([id]) => !['up', 'down', 'left', 'right', 'pull', 'ease'].includes(id)).map(([id, item]) =>
     `<div class="key-row">${item.label}<span>${caps(id, device)}</span></div>`)
   panel('Controls', `
     <div class="tabs">${tabs.join('')}</div>
     ${device === 'touch' ? `<div class="touch-intro">
-      <p><b>Hold Edge.</b> Release when it turns white. Tap Loop on the way up to send a megaloop.${home ? ' Try four guided tricks in First ride.' : ''}</p>
+      <p><b>Hold Edge.</b> Release when it turns white. Slide down a little as it fills to sheet in. In the air hold Pull or slide it up to ease out.${home ? ' Try four guided tricks in First ride.' : ''}</p>
       <div class="touch-tools">
         ${home ? button('first-ride','First ride','play','primary') : ''}
         ${button('thumb','Touch controls','controls')}
       </div>
     </div>` : ''}
+    ${home ? `<button class="setting bar-entry" data-do="bar-school">
+      <span>Bar control<small>Boost, unhook, pass and hook back in on one run.</small></span>
+      <span class="setting-value">Ride ${icon('right')}</span>
+    </button>` : ''}
     <div class="key-list">${table.join('')}</div>
-    <p class="key-note">You ride automatically. Load the edge, then release at full power. Loop early for a megaloop or on descent for a heliloop. Unhook on the water for a low raley.</p>
+    <p class="key-note"><b>Hooked in.</b> The harness carries the load. In Settings, choose the trim for your next run. Start with the bar at neutral, then pull in just before you release the edge. Loop early for a megaloop, or on descent for a heliloop.</p>
+    <p class="key-note"><b>Unhooked.</b> Bear downwind and tap ${caps('unhook',device)} on the water. Leave the kite low and pop off a short, hard edge. The bar stays sheeted in. Pull with ${caps('pull',device)} to bring your hips to the bar. Tap ${caps('pass',device)} when the lines go slack. A tap also starts the pull.</p>
     <p class="key-note">In the air, combine a direction with a grab, a board off, a loop or a pass. Tap a spin to turn 180° or hold it to keep spinning. The Trick book shows the exact timing.</p>
-    <p class="key-note">With kite assist off, raise the kite just before takeoff, then dive it gently and turn downwind as you land.</p>
-    ${device === 'keys' ? '<p class="key-note">Arrows also steer. L loops, M toggles sound and H hides the display. In practice, V changes air speed and Y starts the next trick. Use D for replay edits and N to watch rivals after finishing Kitecross.</p>' : ''}
-    ${device === 'pad' ? '<p class="key-note">At the menu, use the D-pad and A to choose. X opens the trick book, Y opens the gear studio, LB opens World Tour, RB opens Settings and Select opens multiplayer.</p>' : ''}
-    ${device === 'touch' ? '<p class="key-note">During a jump the buttons beside the stick become Loop or Pass, plus Grab. Use them while holding another move. In practice, tap the speed label to slow down in the air. Tap the camera to change views, or hold to see all nine.</p>' : ''}
+    <p class="key-note">With kite assist off, send a hooked jump up to twelve and steer the kite forward again for landing. To free a loaded hook, turn downwind until the lines ease.</p>
+    ${device === 'keys' ? '<p class="key-note">Arrows also steer. L loops, M toggles sound and H hides the display. In practice, V changes air speed and Y starts the next trick. Use D for replay edits, G for the line graph and N to watch rivals after finishing Kitecross.</p>' : ''}
+    ${device === 'pad' ? '<p class="key-note">At the menu, use the D-pad and A to choose. X opens the trick book, Y opens the gear studio, LB opens World Tour, RB opens Settings and Select opens multiplayer. Press X in a replay for the line graph.</p>' : ''}
+    ${device === 'touch' ? '<p class="key-note">During a jump the buttons beside the stick become Loop or Pass, plus Grab. Use them while holding another move. In practice, tap the speed label to slow down in the air. Tap Lines in a replay to study a jump. Tap the camera to change views, or hold to see all nine.</p>' : ''}
     <div class="panel-bottom">${button('close', 'Got it', 'check', 'primary')}</div>`, true)
 }
 
@@ -193,7 +211,7 @@ export function recordsPanel(r: Records, total: number) {
   label('record-name', r.mostPoints ? r.bestMove + ' · ' + number.format(r.mostPoints) : '—')
 }
 
-export function pausePanel(session: Session, replay: boolean, finish = 'End session') {
+export function pausePanel(session: Session, replay: boolean, finish = 'End session', bar = '') {
   panel('Paused', `
     <p>${modes[session.mode].name} · ${formatTime(session.elapsed)} on the water</p>
     <div class="action-stack">
@@ -201,6 +219,7 @@ export function pausePanel(session: Session, replay: boolean, finish = 'End sess
       ${replay ? button('replay', 'Replay last jump', 'replay') : ''}
       ${button('restart', 'Restart', 'restart')}
       ${button('book', 'Trick book', 'book')}
+      ${bar ? button('bar-toggle',bar,'chart') : ''}
       ${button('controls', 'Controls', 'controls')}
       ${button('settings', 'Settings', 'settings')}
       ${button('finish', finish, 'flag')}

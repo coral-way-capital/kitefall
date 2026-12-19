@@ -6,7 +6,7 @@ The trick book has 114 playable lessons in nine families. Each demo flies the sa
 
 1. Start with Assist on at Taíba Lagoon. Ride straight and hold **Space** for about 0.83 seconds. Release when the edge meter lights up. That release is time zero.
 2. Tap **Q** as the board leaves the surface. When the roll comes around, let the board follow your direction of travel. The landing stamp shows the actual trick and points.
-3. For a low powered trick, tap **U** once on the water and load for about 0.57 seconds. Unhooking persists until you toggle it again. Freestyle starts unhooked.
+3. For a low powered trick, tap **U** on the water. Let the load settle in your arms before releasing a short edge of about 0.57 seconds. Unhooking persists until you toggle it again. Freestyle starts unhooked.
 4. Open **K** to watch any lesson or practise it. **R** replays the last jump. A short, well-timed pop is enough for a powered transfer. Give two loops or multiple board moves a bigger jump.
 
 ## Controls
@@ -15,6 +15,9 @@ The trick book has 114 playable lessons in nine families. Each demo flies the sa
 |---|---|---|
 | Carve and steer the kite | A D and W S | Left stick |
 | Load the rail, then pop | Hold Space, release | Hold A, release |
+| Sheet in / ease out while hooked | I / O | Right stick down / up |
+| Pull to the hip / extend while unhooked | I / O | Right stick down / up |
+| Inspect line data in replay | G | X |
 | Change tack | T | D-pad left |
 | Back roll / front roll | Q / E | LB / RB |
 | Backside / frontside spin | Z / X | Right stick left / right |
@@ -35,13 +38,26 @@ On touch, steer with the stick and use the named buttons. BS and FS are the spin
 | Up-right | W+D | Seatbelt | — |
 | Down-left | S+A | Stalefish | — |
 
+### Bar control
+
+[Try all four steps in one run](https://kitefall.coralwaycapital.com/?play=bar). These timings refer to the game clock. The lesson starts at half speed while you load and fly.
+
+1. **Boost** · On a phone, hold **Edge** and slide down near full charge. With a keyboard, hold **Space** and add **I** for the last part of the load. Release the edge. With Assist off, start with the kite around 45°, raise it with **W** during the load and steer it forward with **S** as you descend. A kite parked overhead gives a short float.
+2. **Raley** · Bear off and tap **U** or **Unhook**. With Assist off, a loaded hook waits for the board to head downwind. Follow the arrow, left on the starting tack and right after switching. Keep the kite low. Cut upwind briefly, release and leave both arms long. A high kite or an immediate pull can leave you with an Unhooked Pop.
+3. **Hip pass** · Pop again, wait for tension to ease and pull your hips toward the bar. Use **I** or hold **Pull**. Tap **F** or the **Pass** beside the stick. In regular play **F** can start the pull for you. The lesson asks you to start it yourself. Quick retries need a fresh tap. If the kite powers up during the handoff, the bar can slip out to the leash.
+4. **Hook back in** · After you land, head downwind and tap **U** or **Hook**. Let the harness take the strain before you load again. An unhooked backside 180° from heelside lands blind, with a regrip as the knees come back up. This surface movement earns no aerial pass.
+
+**Read the instruments** · The arc on the kite dial marks a useful angle. The line below the hook label fills with tension. The white tick shows sheet position while hooked, then how close the bar is to your hips. In **Replay → Lines**, drag to a moment or tap a marker. The orange trace follows tension. The aqua trace follows sheeting or slack. The dashed trace follows kite angle or effort pulling the bar in. All percentages are relative game values.
+
+**Choose the trim** · Pick **Power** for stronger drive, **Balanced** for standard conditions or **Depower** for lighter pressure and less lift. Power can make holding an edge harder in gusts. The trim strap stays put in flight and while unhooked. Changes take effect when you cruise hooked in again. A long, powered unhooked reach pulls the shoulders forward and weakens the edge. Turning downwind or hooking back in gives the arms a rest.
+
 ### Timing and recovery
 
 - **Spins**. A tap turns the board 180°. Hold to chain half turns about every 0.48 seconds while hooked in. An odd half turn changes the ride-out stance. Another half turn or changing tack brings it back. Unhooked, a tap can add one more 180° to the transfer.
 - **Grabs**. Hold through contact. A longer hold extends the pose. Release entirely before reaching with the other hand. For a linked grab, keep contact through the roll, spin or pull.
 - **Board work**. The feet take about half a second to leave the straps. Keep holding through a spin or flip until the board comes back around. If it gets loose, press board off again and hold to recover it. Allow time to release and restrap. Superman also needs time to unfold.
 - **Loops**. A strong early loop can dive below the rider. Later on the climb it stays higher. A descent loop can act as a high catch. A+Shift on the first pull steers a contra loop. Partway through a regular dive, a second pull with A+Shift reverses it into an S-loop. Aim between one third and half of the first arc.
-- **Powered transfers**. With the kite low, the first pass input can wait for slack in the lines. F naturally passes backside from a raley or back roll and frontside from an S-bend. D+F asks for frontside, A+F for backside. Call D+F early in the first 0.31 seconds of a forward rotation to hold the inversion for a Slim Chance. A 5 finishes with another 180° in the same direction.
+- **Powered transfers**. With the kite low, the first pass input can wait for slack in the lines. F naturally passes backside from a raley or back roll and frontside from an S-bend. D+F asks for frontside, A+F for backside. Start D+F within the first 0.31 seconds of the forward rotation. The bar must change hands while inverted to earn a Slim Chance. A 5 finishes with another 180° in the same direction.
 - **Points**. Clean landings, amplitude, difficulty and moves connected through the pull raise the score. Repetition reduces it. Strong clean launches build a multiplier up to 3×. A wipeout scores zero. Big air counts the three best hooked jumps. Freestyle counts three distinct unhooked names and replaces a repeat only when the new score is higher.
 
 ## Lesson cards

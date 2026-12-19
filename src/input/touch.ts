@@ -7,6 +7,7 @@ type Contact = {
   startX: number
   startY: number
   base: Key
+  bar?: { range:number; value:number }
   extra?: Key
   pending?: { target: HTMLElement; x: number; y: number; since: number }
 }
@@ -56,9 +57,15 @@ export class Touch {
         const id = event.pointerId
         if (event.button !== 0 || this.contacts.has(id) || id === this.stick.pointer) return
         capture(button, id)
-        this.contacts.set(id, {
-          owner: button, startX: event.clientX, startY: event.clientY, base: this.press(button),
-        })
+        const base = this.press(button)
+        const contact: Contact = { owner: button, startX: event.clientX, startY: event.clientY, base }
+        if (base.action === 'bar' || (base.action === 'edge' && button.dataset.grip !== 'arms')) {
+          // Anchor at the fingertip, even if it lands off-centre. Leave room
+          // for the home indicator below the bottom row on small phones.
+          const range = Math.max(20, Math.min(32, button.getBoundingClientRect().height * .5))
+          contact.bar = { range, value: base.action === 'bar' ? 1 : 0 }
+        }
+        this.contacts.set(id, contact)
       })
     }
 
@@ -70,7 +77,22 @@ export class Touch {
         return this.point()
       }
       const contact = this.contacts.get(id)
-      if (contact && this.slides) this.slide(contact, event, false)
+      if (!contact) return
+      if (contact.bar) {
+        const { range } = contact.bar
+        const dy = event.clientY - contact.startY
+        const dead = Math.max(8, range * .34)
+        const pull = Math.sign(dy) * Math.min(1, Math.max(0, Math.abs(dy) - dead) / (range - dead))
+        if (contact.base.action === 'bar') {
+          // The airborne button is a pull. Push away to ease it. It owns
+          // the gesture until lift, including a touchdown under the thumb.
+          contact.bar.value = Math.min(1, 1 + 2 * pull)
+          return
+        }
+        // A sideways slide from Edge to Loop leaves the bar at trim.
+        contact.bar.value = Math.abs(event.clientX - contact.startX) > 1.6 * Math.abs(dy) ? 0 : pull
+      }
+      if (this.slides) this.slide(contact, event, false)
     }, true)
     window.addEventListener('pointerup', event => this.end(event, false), true)
     window.addEventListener('pointercancel', event => this.end(event, true), true)
@@ -81,6 +103,11 @@ export class Touch {
   }
 
   get active() { return this.stick.pointer !== undefined || this.contacts.size > 0 }
+
+  get sheet() {
+    for (const contact of this.contacts.values()) if (contact.bar) return contact.bar.value
+    return 0
+  }
 
   private point() {
     for (const {base, extra} of this.contacts.values()) {
@@ -114,7 +141,7 @@ export class Touch {
   }
 
   private slide(contact: Contact, event: PointerEvent, final: boolean) {
-    if (!this.grid.contains(contact.owner)) return
+    if (contact.base.action === 'bar' || !this.grid.contains(contact.owner)) return
     const { clientX: x, clientY: y } = event
     if (contact.base.element === contact.owner && !contact.extra &&
         Math.hypot(x - contact.startX, y - contact.startY) < 9) {
@@ -153,6 +180,7 @@ export class Touch {
 
   private switch(contact: Contact, target: HTMLElement) {
     this.lift(contact.base)
+    contact.bar = undefined
     contact.base = this.press(target)
     contact.pending = undefined
   }

@@ -1,5 +1,6 @@
 import type { Device, LessonStep, Trick } from '../catalog'
 import type { RideState } from '../sim'
+import { passReady } from './lines'
 import { icon } from '../icons'
 import { caps } from '../menu'
 
@@ -34,11 +35,19 @@ export function coach(s: RideState, t: Trick, device: Device) {
   const cues = t.sequence.filter(b => b.start >= 0)
   const active = cues.filter(b => at >= b.start - .075 && at < b.end)
   const upcoming = cues.find(b=>b.start > at + .075)
+  if (s.unhooked && t.actions.includes('pass') && !s.passes && !s.passProgress) {
+    if (s.passQueued) return s.tension > .64 ? 'Waiting for slack' : 'Bring the bar to the hip'
+    if (s.passMissed && passReady(s)) {
+      const beat = cues.find(b=>b.actions.includes('pass'))!
+      return group(beat,device,true) + ' Try the pass again'
+    }
+    if (s.passMissed && s.vy < 0) return 'Ride it out and try the pass earlier'
+  }
   if (active.length) return active.map(b => group(b,device,true) + ' ' + b.cue).join(' · ')
   if (upcoming) return group(upcoming, device) + ' ' + upcoming.cue + ' in ' + (upcoming.start-at).toFixed(1) + ' s'
+  if (s.passProgress) return s.passProgress < .6 ? 'Bar at the hip' : 'Reach with the other hand'
   if (s.boardOff > .2) return 'Release ' + caps('boardOff', device) + ' to put the board on'
   if (s.vy < 0) return s.y < 3 ? 'Level out for landing' : 'Spot your landing'
   if (s.loopProgress > 0) return s.loopProgress < .55 ? 'Power stroke' : 'Kite climbing'
-  if (s.passProgress) return 'Bar at the hip'
   return 'Hold your line'
 }

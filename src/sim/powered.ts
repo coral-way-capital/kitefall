@@ -6,16 +6,17 @@ const back = roll(0.06, 'back')
 const lateSpin = spin(0.78, 1)
 const blindSpin = spin(0.78, -1)
 const unhookedLoop = loop(0.02)
-const straight = (l: Landing) => !l.passes && !l.backRolls && !l.frontRolls
+const straight = (l: Landing) => linked(l, 'extension') && !l.passes && !l.backRolls && !l.frontRolls
+const bend = (l: Landing) => linked(l, 'extension') && l.frontRolls > 0 && linked(l, 'firstBend')
 const cleanExit = (l: Landing) => !l.frontSpins && !l.backSpins
 
 export const powered: Trick[] = [
   lesson('Powered', 1, 'raley', 'Raley',
-    'Unhook on the water. Keep the kite low, load the rail and release to extend the board behind you. Bring your feet back down for the landing.',
+    'Bear off, unhook and cut back upwind with the kite low. Release off the rail and let your arms extend until the board trails behind you. Ride out downwind.',
     l => straight(l) && cleanExit(l)),
   lesson('Powered', 2, 'sbend', 'S-bend',
     'Pop hard with the kite low. Start a front roll right after takeoff to spin through a stretched raley.',
-    l => l.frontRolls > 0 && !l.slim, front),
+    l => bend(l) && !l.slim, front),
   lesson('Powered', 2, 'powered-back', 'Unhooked back roll',
     'Load against the kite and tip backwards straight off the water. Keep both hands on the bar and bring your feet under you.',
     l => l.backRolls === 1 && !l.passes && cleanExit(l), back),
@@ -27,10 +28,10 @@ export const powered: Trick[] = [
     l => straight(l) && l.backSpins === 1, blindSpin),
   lesson('Powered', 2, 'indy-raley', 'Indy raley',
     'Pop into the extension and use the rear hand to grab the toe edge. Release as your legs come back under you.',
-    l => straight(l) && took(l, 'indy') && linked(l, 'raleyGrab'), grab('indy', 0.18, 0.85)),
+    l => straight(l) && took(l, 'indy') && linked(l, 'raleyIndy'), grab('indy', 0.18, 0.85)),
   lesson('Powered', 3, 'hoochie', 'Hoochie Glide',
     'Reach behind the front leg into a method as the raley stretches out. Release the heel edge for a clean landing.',
-    l => straight(l) && took(l, 'method') && linked(l, 'raleyGrab'), grab('method', 0.12, 0.97)),
+    l => straight(l) && took(l, 'method') && linked(l, 'raleyMethod'), grab('method', 0.12, 0.97)),
   lesson('Powered', 3, 'back-blind', 'Back to blind',
     'Throw a powered back roll. As the roll finishes, pull into a backside half turn and keep the bar low.',
     l => !l.passes && l.backRolls === 1 && l.backSpins === 1, back, blindSpin),
@@ -39,19 +40,19 @@ export const powered: Trick[] = [
     l => !l.passes && l.backRolls === 1 && l.frontSpins === 1, back, lateSpin),
   lesson('Powered', 3, 'sbend-blind', 'S-bend to blind',
     'Throw the S-bend as you release. Let the board come around, then finish with a backside half turn.',
-    l => !l.passes && l.frontRolls === 1 && l.backSpins === 1, front, blindSpin),
+    l => bend(l) && !l.passes && l.frontRolls === 1 && l.backSpins === 1, front, blindSpin),
   lesson('Powered', 3, 'sbend-toe', 'S-bend to toeside',
     'Start the S-bend early. Open up to face the kite and turn frontside through 180° at the exit.',
-    l => !l.passes && l.frontRolls === 1 && l.frontSpins === 1, front, lateSpin),
+    l => bend(l) && !l.passes && l.frontRolls === 1 && l.frontSpins === 1, front, lateSpin),
   lesson('Powered', 4, 'double-sbend', 'Double S-bend',
     'Unhook with speed. Tap front roll as you pop, let go and tap again as soon as the first S-bend finishes.',
-    l => l.frontRolls === 2 && !l.passes, roll(0.01, 'front'), roll(0.73, 'front')),
+    l => bend(l) && linked(l, 'secondBend') && l.frontRolls === 2 && !l.passes, roll(0.01, 'front'), roll(0.73, 'front')),
   lesson('Powered', 3, 'loop-raley', 'Kiteloop raley',
     'Loop straight off the water with the kite low. Extend through the pull and bring your feet back under you.',
-    l => l.loops > 0 && straight(l), unhookedLoop),
+    l => l.loops > 0 && straight(l) && linked(l, 'raleyLoop'), unhookedLoop),
   lesson('Powered', 3, 'f16', 'F-16',
     'Start the unhooked loop the moment you pop. Throw a back roll into the pull and unwind before the board touches down.',
-    l => l.loops > 0 && !l.contras && l.backRolls > 0 && !l.passes && linked(l, 'rollLoop'),
+    l => l.loops > 0 && !l.contras && l.backRolls > 0 && !l.passes && linked(l, 'backLoop'),
     unhookedLoop, roll(0.12, 'back')),
 ]
 
@@ -69,7 +70,7 @@ type PassLine = {
 const lines: PassLine[] = [
   {
     id: 'blind', name: 'Blind Judge 3', five: 'Blind Judge 5', side: 1,
-    description: 'Pop a raley, then tap pass near the top. Pull the bar to your hip, turn and take it behind your back with the other hand.',
+    description: 'Pop with the kite low. As the lines go slack, tap Pass to pull in to your hip. Turn and catch the bar behind your back.',
     base: [pass(0.43)], match: l => !l.passRoll,
   },
   {

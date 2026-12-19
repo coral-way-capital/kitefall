@@ -200,9 +200,9 @@ export class World {
 
   /** Copy the fully rendered pose while the drawing buffer is still available.
    * Results cards exclude other people's handles, regardless of race visibility. */
-  square(frames: Frame[], index: number, mode: CameraName) {
+  square(frames: Frame[], index: number, mode: CameraName, side = 1080) {
     const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 1080
+    canvas.width = canvas.height = side
     const { rivals, competition, showGhost } = this
     const { touchFraming } = this.camera
     this.resize()
@@ -212,7 +212,7 @@ export class World {
       this.camera.camera.aspect = 1
       this.rivals = []
       this.competition = this.showGhost = false
-      this.renderer.setSize(1080,1080,false)
+      this.renderer.setSize(side,side,false)
       this.draw(frames,index,mode,false)
       canvas.getContext('2d')!.drawImage(this.canvas,0,0)
       return canvas

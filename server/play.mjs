@@ -1,5 +1,5 @@
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
-import { fps, modes, Run } from './game.bundle.mjs'
+import { fps, modes, Run, sheetStep } from './game.bundle.mjs'
 
 export const heatModes = ['big', 'style', 'cross']
 export const inputDelay = 200
@@ -29,9 +29,10 @@ function control(value) {
   if (!isObject(value)) invalidInput()
   const result = {}
   for (const key of Object.keys(value)) {
-    const item = value[key]
-    if (key === 'steer' || key === 'kite') {
+    let item = value[key]
+    if (key === 'steer' || key === 'kite' || key === 'sheet') {
       if (!Number.isFinite(item) || Math.abs(item) > 1) invalidInput()
+      if (key === 'sheet') item = sheetStep(item) / 15
     } else if (key === 'roll' || key === 'spin') {
       if (!Number.isInteger(item) || Math.abs(item) > 1) invalidInput()
     } else if (!buttons.includes(key) || typeof item !== 'boolean') invalidInput()
@@ -40,7 +41,7 @@ function control(value) {
   return result
 }
 
-// Two analog channels and eleven bits per tick give a bounded history even
+// Two floats, a 5-bit signed bar axis and 11 control bits per tick fit even
 // for a gamepad that changes on every step. Only its owner can request it.
 export class InputLog {
   axes = new Float64Array(limit * 2)
@@ -55,7 +56,7 @@ export class InputLog {
     for (let bit = 0; bit < buttons.length; bit++) {
       if (input[buttons[bit]]) flags |= 1 << (bit + 4)
     }
-    this.flags[i] = flags
+    this.flags[i] = flags | (sheetStep(input.sheet || 0) << 11)
   }
 
   // 18 bytes per step before compression, even for continuously changing
@@ -96,6 +97,10 @@ export class InputLog {
       const input = {}
       if (steer) input.steer = steer
       if (kite) input.kite = kite
+      // Sign extend the top five bits of the unsigned 16-bit word.
+      const bar = (flags << 16) >> 27
+      if (bar < -15) throw new Error('Invalid bar position')
+      if (bar) input.sheet = bar / 15
       const roll = (flags & 3) - 1
       const spin = ((flags >> 2) & 3) - 1
       if (roll) input.roll = roll

@@ -22,6 +22,7 @@ export function buildTorso(compact = false) {
   if (compact) {
     suitTop.loft([[.01, .156, .12], [.06, .185, .14], [.17, .182, .14], [.21, .152, .117]], black, 16)
     suitTop.pipe([[-.16, .14, .07], [0, .067, .15], [.16, .14, .07]], .01, lime, 4)
+    suitTop.pipe([[0, .113, -.13], [0, .103, -.196], [0, .07, -.196]], .011, 0xb4c4c8, 5)
     return finish('Kitefall / race jersey')
   }
 
@@ -44,7 +45,14 @@ export function buildTorso(compact = false) {
   }
   suitTop.block([0, .109, -.139], [.216, .075, .027], black)
   suitTop.block([0, .109, -.155], [.163, .035, .015], 0x76869b)
-  suitTop.pipe([[0, .113, -.153], [0, .102, -.19], [0, .078, -.187]], .011, 0xb4c4c8)
+  for (const side of [-1, 1]) {
+    suitTop.pipe([[side * .081, .119, -.153], [side * .021, .112, -.172],
+      [0, .109, -.183]], .008, 0xc1cdd4)
+    suitTop.block([.096 * side, .109, -.158], [.015, .047, .012], panel)
+    suitTop.block([.096 * side, .115, -.165], [.012, .006, .003], lime)
+  }
+  suitTop.pipe([[0, .113, -.153], [0, .111, -.185], [0, .10, -.204],
+    [0, .079, -.207], [0, .066, -.196]], .01, 0xb4c4c8, 9)
   suitTop.block([0, .117, .15], [.058, .057, .016], black)
   suitTop.block([0, .118, .16], [.025, .008, .003], white)
   return finish('Kitefall / jersey + shell harness')

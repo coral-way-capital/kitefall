@@ -3,6 +3,15 @@
 import type { Gear, Spot } from '../src/catalog'
 import type { RideInput, RideState } from '../src/sim'
 
+// Clients and the remote judge must run the same line and passage model.
+export const protocolVersion = 2
+
+/** Five spare bits in each 60 Hz replay sample. Neutral stays zero so
+ * controls recorded before manual sheeting decode at normal trim. */
+export function sheetStep(value: number) {
+  return Math.round(Math.min(1, Math.max(-1, value)) * 15)
+}
+
 export type HeatMode = 'big' | 'style' | 'cross'
 export type Period = 'week' | 'all'
 export type Phase = 'lobby' | 'countdown' | 'racing' | 'results'
@@ -122,7 +131,7 @@ export interface RankedReplay extends CourseChoice {
 }
 
 export type ServerMessage =
-  | { type: 'hello'; version: 1; now: number; maxPlayers: number; cup: Cup }
+  | { type: 'hello'; version: typeof protocolVersion; now: number; maxPlayers: number; cup: Cup }
   | { type: 'pong'; now: number; at: number }
   | { type: 'joined'; id: string; token: string; profile: string; resumed: boolean }
   | { type: 'room'; now: number; room: Room }

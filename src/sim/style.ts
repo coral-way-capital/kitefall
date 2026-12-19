@@ -12,12 +12,14 @@ export const grabKinds = Object.keys(grabBits) as GrabKind[]
  * A later, separate move on the same jump does not satisfy these skills. */
 export const links = {
   grabRoll: 1, boardRoll: 2, footRoll: 4, deadmanRoll: 8,
-  grabLoop: 16, boardLoop: 32, footLoop: 64, spinLoop: 128, rollLoop: 256,
+  grabLoop: 16, boardLoop: 32, footLoop: 64, spinLoop: 128, frontLoop: 256,
   grabSpin: 512, boardSpin: 1024, flipRoll: 2048, spinBoardRoll: 4096,
-  flipLoop: 8192, spinBoardLoop: 16384, raleyGrab: 32768,
+  flipLoop: 8192, spinBoardLoop: 16384, raleyIndy: 32768, extension: 65536,
+  backLoop: 131072, raleyMethod: 262144, raleyLoop: 524288,
+  firstBend: 1048576, secondBend: 2097152,
 } as const
 
-export function recordTiming(s: RideState): void {
+export function recordTiming(s: RideState, roll = 0): void {
   const inverted = Math.cos(s.roll) < -0.25
   const pulling = s.loopProgress > 0.22 && s.loopProgress < 0.78
   const turning = s.spinProgress > 0.23 && s.spinProgress < 0.77
@@ -30,7 +32,7 @@ export function recordTiming(s: RideState): void {
     if (turnedBoard) s.links |= s.boardKind === 'flip' ? links.flipRoll : links.spinBoardRoll
   }
   if (pulling) {
-    if (inverted) s.links |= links.rollLoop
+    if (inverted && roll) s.links |= roll < 0 ? links.backLoop : links.frontLoop
     if (turning) s.links |= links.spinLoop
     if (s.grab === 1) s.links |= links.grabLoop
     if (s.boardOff === 1) s.links |= links.boardLoop
@@ -41,7 +43,14 @@ export function recordTiming(s: RideState): void {
     if (s.grab === 1) s.links |= links.grabSpin
     if (s.boardOff === 1) s.links |= links.boardSpin
   }
-  if (s.raley > 0.65 && s.grab === 1) s.links |= links.raleyGrab
+  // Save what actually overlaps the stretched position. A grab on a
+  // second reach or a roll after a catch must earn its own combination.
+  if (s.raley > .65) {
+    if (inverted && roll > 0) s.links |= s.frontRolls ? links.secondBend : links.firstBend
+    if (s.grab === 1 && s.grabKind === 'method') s.links |= links.raleyMethod
+    if (s.grab === 1 && s.grabKind === 'indy') s.links |= links.raleyIndy
+    if (pulling) s.links |= links.raleyLoop
+  }
 }
 
 export const grabNames: Record<GrabKind, string> = {
@@ -69,12 +78,17 @@ function blend(amount: number, active: boolean, up: number, down: number, dt: nu
 export class AirStyle {
   heldTime = 0
   private grabTime = 0
+  private extensionTime = 0
   private boardProgress = 0
   private boardTime = 0
   private boardHeld = false
   private grabHeld = false
 
   update(s: RideState, dt: number, input: RideInput, assist: boolean): 'boardOff' | 'grab' | undefined {
+    // Require a sustained raley shape. A hop under a high kite, an
+    // immediate hip pull or a momentary extension earns no raley credit.
+    this.extensionTime = s.unhooked && s.raley > .65 ? this.extensionTime + dt : 0
+    if (this.extensionTime >= .10 - 1e-8) s.links |= links.extension
     const wantBoard = !!input.boardOff && !s.unhooked
     const wantGrab = !!input.grab && !wantBoard && !s.passProgress && !(assist && s.vy < 0 && s.y < 1.9)
     const wasMoving = this.boardProgress > 0 && this.boardProgress < 1

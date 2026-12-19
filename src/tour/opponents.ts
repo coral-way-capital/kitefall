@@ -70,6 +70,7 @@ export class Rival {
   private wait = 0
   private load = 0
   private transition = false
+  private rideOut = 0
   private line?: Line
 
   constructor(choice: CourseChoice, level: Level, private readonly index: number, seed: number) {
@@ -127,8 +128,9 @@ export class Rival {
     const runway = (freestyle ? [11, 10.5, 11.6, 11.9] : [12, 11, 12, 11.4])[r]
     const delay = first ? 1.4 + this.index * 0.79 + this.random() * 0.68 : runway + this.vary(2.7)
     this.wait = Math.round(60 * Math.max(0.6, Math.min(delay, run.session.remaining - 1.45)))
+    this.rideOut = !first && freestyle && this.wait > 135 ? 20 : 0
     this.transition = !first && !closing && (s.x * s.tack > 94 || this.random() < 0.4)
-    const duration = freestyle ? [0.27, 0.37, 0.402, 0.425][r] : [0.525, 0.58, 0.645, 0.72][r]
+    const duration = freestyle ? [0.345, 0.384, 0.412, 0.44][r] : [0.525, 0.58, 0.645, 0.72][r]
     const hold = duration + this.vary((freestyle ? 0.07 : 0.105) * (1 - r * 0.115))
     this.load = Math.round(60 * hold)
     const jitters = [0.23, 0.15, 0.09, 0.04][r]
@@ -152,6 +154,12 @@ export class Rival {
     if (s.phase === 'air' || !this.load) {
       const t = s.phase === 'air' ? s.airTime : 0
       const input = a.move.demo!(Math.max(0, t - a.delay) * a.tempo)
+      if (this.freestyle && this.rank >= 2 && !s.passes && !s.passProgress && !s.passQueued &&
+          a.move.actions.includes('pass') && s.slack > .28 && t > .26 && !input.grab) {
+        // Draw the bar closer as the lines unload. The demo still needs
+        // to issue its own pass request and complete the handoff.
+        input.sheet = .42 + .15 * this.rank
+      }
       if (s.phase === 'air' && s.vy < 0) {
         if (input.steer === undefined && s.y < 4.5 && !input.loop && !input.boardOff && !input.grab && !input.pass) {
           input.steer = a.redirect * s.tack
@@ -166,6 +174,13 @@ export class Rival {
       }
       return input
     }
+    if (this.rideOut > 0) {
+      // Follow the pull, bring the loop back to the spreader and make
+      // the long return leg on the harness.
+      this.rideOut--
+      this.wait--
+      return { steer:-.47 * s.tack, unhook: s.unhooked && this.rideOut === 12 }
+    }
     if (this.transition) {
       this.transition = false
       return { tack: true }
@@ -174,14 +189,19 @@ export class Rival {
       this.wait--
       const carve = Math.sin(s.time * 1.7 + this.index) * 0.13
       const reach = clamp(a.lead + carve + (14 - s.z) / 74, -0.56, 0.66)
-      const steer = this.wait < 44 ? a.approach : reach
-      return { steer: s.tack * steer, kite: this.wait > 59 && this.wait < 67 ? -0.42 : 0 }
+      const setup = this.freestyle && this.wait < 47 && this.wait > 17
+      const steer = setup ? -.24 - .05 * this.rank : this.wait < 44 ? a.approach : reach
+      return {
+        steer: s.tack * steer, kite: this.wait > 59 && this.wait < 67 ? -0.42 : 0,
+        unhook: this.freestyle && !s.unhooked && this.wait < 36,
+      }
     }
     this.load--
     return {
       edge: true,
       steer: s.tack * (this.load < 9 ? a.snap : a.approach),
       kite: a.highKite && this.load < 18 ? 1 : 0,
+      sheet: !this.freestyle && this.rank > 0 && this.load < 9 ? .14 * this.rank : 0,
     }
   }
 

@@ -33,3 +33,11 @@ I reviewed three more videos while refining the double pass, for a total of thir
 | [Carlos Mario, World Champion 2016, 0:48](https://www.youtube.com/watch?v=fjQT6R8gzR0&t=48s) | 34K | The board tucks toward the hips during rotation and the legs extend as the water comes into view. This informed the knee and hip pose during a pass. |
 
 The definitions of the [Megaloop Boogie](https://northactionsports.com/blogs/all/big-air-tricks-explained) and the [Late Back Roll](https://www.redbull.com/int-en/kiteboarding-progression-tricks-guide-megaloop) also informed the timing checks. Scoring, numerical thresholds and control assists are game design choices. The game uses original riders, equipment and environments.
+
+## Hook, trim and bar control
+
+The 2.2 update uses the earlier footage alongside illustrated technique breakdowns. [IKSURFMAG on unhooking](https://www.iksurfmag.com/technique/beginner/unhooking/) informed the depower strap setting, brief downwind turn and movement of the loop past the harness hook. [MACkite’s boosting breakdown](https://www.mackiteboarding.com/boosting-101.htm) informed the timing of the upward kite sweep and late bar pull.
+
+The [raley sequence](https://www.iksurfmag.com/technique/intermediate/raley/) and [Blind Judge 3](https://www.iksurfmag.com/technique/advanced/blind-judge-3/) informed the low kite, trailing board, hip pull and exchange behind the rider. [Raley to blind with a surface pass](https://www.iksurfmag.com/technique/advanced/raley-to-blind-with-surface-pass/) helped separate the one-handed landing and regrip from an aerial handle pass.
+
+The [Bar control comparison](https://github.com/coral-way-capital/kitefall/releases/download/v2.2.0/Kitefall-Lines.mp4) shows two simulated runs in Progreso. Both use the same wind sequence, 10 m² kite, balanced trim and takeoff time. The controls and resulting trajectories differ. All footage, sound and on-screen data in that comparison come from the game, with added captions and timing changes. The model uses normalized line pressure, slack and arm effort. Its numbers are gameplay feedback.

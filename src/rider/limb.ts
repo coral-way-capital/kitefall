@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Form, accent, black, panel, ringIndices, shade, skin, suit, tau } from './forms'
+import { Form, accent, black, lime, panel, ringIndices, shade, skin, suit, tau } from './forms'
 import { sleeve } from './sleeve'
 
 type Ring = [station: number, width: number, depth: number, color: number]
@@ -160,7 +160,22 @@ export class Limb {
   }
 }
 
-/** A flexible leash that stays clipped to the harness even during an air pass. */
+type CableContact = {
+  hip: THREE.Vector3
+  ankle: THREE.Vector3
+  hand: THREE.Object3D
+  arm: Limb
+  leg: Limb
+}
+
+/** The shell's sliding clip follows the safety eye when the cord goes taut. */
+export function leashClip(point: THREE.Vector3, bearing: number, free: number, wrap: number, taut: number) {
+  const clip = bearing + (-1.46 + free * .46 + wrap * .35) * (1 - taut)
+  return point.set(.18 * Math.sin(clip), .12, .009 - .133 * Math.cos(clip))
+}
+
+/** A bungee with a sliding attachment to the shell. Solve the loose part
+ * in chest space so that inverting never pulls the tether through the suit. */
 export class Leash {
   readonly mesh: THREE.Mesh
   private readonly vertices = new THREE.BufferAttribute(new Float32Array(17 * 6 * 3), 3)
@@ -169,29 +184,117 @@ export class Leash {
   private readonly center = new THREE.Vector3()
   private readonly radius = new THREE.Vector3()
   private readonly depth = new THREE.Vector3()
+  private readonly eye = new THREE.Vector3()
+  private readonly start = new THREE.Vector3()
+  private readonly guide = new THREE.Vector3()
+  private readonly previous = new THREE.Vector3()
+  private readonly frame = new THREE.Quaternion()
+  private readonly segment = new THREE.Vector3()
+  private readonly normal = new THREE.Vector3()
+  private readonly away = new THREE.Vector3()
+  private readonly samples = Array.from({ length: 17 }, () => new THREE.Vector3())
 
   constructor() {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', this.vertices)
     geometry.setIndex(ringIndices(17, 6))
-    this.mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: 0x10151d, roughness: .55 }))
+    const colors = []
+    for (let i = 0; i < 17; i++) {
+      const ink = new THREE.Color(i === 0 || i >= 15 ? 0x9aadb4 : i === 2 || i === 13 ? lime : black)
+      for (let j = 0; j < 6; j++) colors.push(ink.r, ink.g, ink.b)
+    }
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    this.mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }))
     this.mesh.frustumCulled = false
     this.mesh.name = 'Safety leash'
   }
 
-  pose(start: THREE.Vector3, guide: THREE.Vector3, end: THREE.Vector3) {
-    let index = 0
+  /** Sweep all interior samples out of one limb capsule. Bias the normal
+   * away from the body where a sample falls directly on the centerline. */
+  private clear(start: THREE.Vector3, end: THREE.Vector3, near: number, far: number) {
+    const axis = this.segment.subVectors(end, start)
+    const inv = 1 / Math.max(.00001, axis.lengthSq())
+    let contacts = 0
+    for (let i = 1; i < 16; i++) {
+      const sample = this.samples[i]
+      const offset = this.normal.subVectors(sample, start)
+      const t = THREE.MathUtils.clamp(offset.dot(axis) * inv, 0, 1)
+      const radius = near + t * (far - near)
+      offset.addScaledVector(axis, -t)
+      const d2 = offset.lengthSq()
+      if (d2 >= radius * radius) continue
+      const d = Math.sqrt(d2)
+      if (d < radius * .65) {
+        offset.addScaledVector(this.away, radius * .65 - d)
+        offset.addScaledVector(axis, -offset.dot(axis) * inv)
+      }
+      sample.copy(start).addScaledVector(axis, t).addScaledVector(offset.normalize(), radius)
+      contacts++
+    }
+    return contacts
+  }
+
+  private drape(chest: THREE.Quaternion, sides: CableContact[]) {
+    const { start, guide, eye } = this
     for (let row = 0; row <= 16; row++) {
       const t = row / 16
       const s = 1 - t
-      this.center.copy(start).multiplyScalar(s * s).addScaledVector(guide, 2 * t * s).addScaledVector(end, t * t)
-      this.tangent.copy(start).multiplyScalar(-s).addScaledVector(guide, s - t).addScaledVector(end, t).normalize()
-      if (row === 0) this.radius.set(1, 0, 0)
+      this.samples[row].copy(start).multiplyScalar(s * s).addScaledVector(guide, 2 * t * s)
+        .addScaledVector(eye, t * t).applyQuaternion(chest)
+    }
+    this.away.copy(guide).normalize().applyQuaternion(chest)
+    for (let step = 0; step < 3; step++) {
+      let contacts = 0
+      for (const side of sides) {
+        contacts += this.clear(side.arm.joint, side.hand.position, .055, .046)
+        contacts += this.clear(side.leg.joint, side.ankle, .082, .065)
+        contacts += this.clear(side.hip, side.leg.joint, .111, .085)
+      }
+      if (!contacts || step === 2) break
+      // Spread a contact around the bend. Both clips stay fixed and this
+      // has no work to do on frames where the bungee hangs freely.
+      for (let i = 1; i < 16; i++) {
+        const sample = this.samples[i]
+        this.center.lerpVectors(this.samples[i - 1], this.samples[i + 1], .5)
+        sample.lerp(this.center, .78)
+      }
+    }
+  }
+
+  pose(chest: THREE.Quaternion, end: THREE.Vector3, free: number, pass: number, sides: CableContact[], taut = 0) {
+    const eye = this.eye.copy(end).applyQuaternion(this.frame.copy(chest).invert())
+    const bearing = Math.atan2(eye.x, -eye.z)
+    const wrap = Math.sin(pass * Math.PI) ** 2
+    const start = leashClip(this.start, bearing, free, wrap, taut)
+    const sweep = bearing - .86 + wrap * .47
+    const sag = Math.max(.055, .425 - .39 * start.distanceTo(eye)) * (1 - .52 * wrap)
+    const guide = this.guide.set(.47 * Math.sin(sweep), .08 - sag, -.47 * Math.cos(sweep))
+    guide.lerp(eye, .29 * free)
+    if (taut) guide.lerp(this.center.lerpVectors(start, eye, .5), taut)
+    this.drape(chest, sides)
+    // A high knee may split adjoining points to opposite sides of the
+    // thigh. Carry the loose part higher and solve again only in that case.
+    for (let i = 1; i < this.samples.length; i++) {
+      if (this.samples[i].distanceToSquared(this.samples[i - 1]) > .12 * .12) {
+        guide.y += .54 * sag
+        this.drape(chest, sides)
+        break
+      }
+    }
+    let index = 0
+    for (let row = 0; row <= 16; row++) {
+      this.center.copy(this.samples[row])
+      if (row === 0) {
+        this.tangent.subVectors(guide, start).normalize().applyQuaternion(chest)
+        this.radius.set(Math.abs(this.tangent.x) > .8 ? 0 : 1, Math.abs(this.tangent.x) > .8 ? 1 : 0, 0)
+      } else this.tangent.subVectors(this.center, this.previous).normalize()
+      this.previous.copy(this.center)
       this.depth.crossVectors(this.radius, this.tangent).normalize()
       this.radius.crossVectors(this.tangent, this.depth).normalize()
+      const width = row === 2 || row === 13 ? .012 : row < 4 || row > 12 ? .0095 : .0075
       for (let k = 0; k < 6; k++) {
-        const u = .007 * Math.cos(tau * k / 6)
-        const v = .007 * Math.sin(tau * k / 6)
+        const u = width * Math.cos(tau * k / 6)
+        const v = width * Math.sin(tau * k / 6)
         this.vertices.setXYZ(index++,
           this.center.x + this.radius.x * u + this.depth.x * v,
           this.center.y + this.radius.y * u + this.depth.y * v,

@@ -1,10 +1,11 @@
+import { protocolVersion } from '../../server/protocol'
 import type { ClientMessage, ServerMessage } from '../../server/protocol'
 
 const available = location.protocol === 'https:' || location.protocol === 'http:'
 export const onlineAvailable = available
 export const path = available ? new URL('./', location.href) : null
 const now = () => performance.timeOrigin + performance.now()
-export type Network = 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'lost'
+export type Network = 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'lost' | 'update'
 
 /** Connect only on request. Keep offline play self-contained, including file URLs. */
 export class Connection {
@@ -53,9 +54,9 @@ export class Connection {
       try { packet = JSON.parse(event.data) } catch { return }
       if (packet.type === 'hello') {
         window.clearTimeout(this.timer)
-        if (packet.version !== 1) {
+        if (packet.version !== protocolVersion) {
           this.close()
-          this.change('lost')
+          this.change('update')
           return
         }
         this.attempts = 0

@@ -7,7 +7,11 @@ const TAU = Math.PI * 2
 export function flyKite(s: RideState, elevation: number, side: number): void {
   const angle = elevation * DEG
   const reach = Math.cos(angle)
-  const azimuth = (0.95 + 0.29 * reach) * side
+  // A fully sheeted freestyle kite sits deeper. Let the canopy drift
+  // downwind when the lines go loose and follow pressure back out on
+  // the reach. The stored edge load clears abruptly after touchdown.
+  const depth = Math.min(1, s.tension + .78 * s.slack)
+  const azimuth = (.95 + .29 * reach - s.hookBlend * (.13 + .08 * depth) - .054 * s.trim) * side
   s.kx = Math.sin(azimuth) * reach
   s.ky = Math.sin(angle)
   s.kz = -Math.cos(azimuth) * reach
@@ -91,6 +95,6 @@ export class KiteLoop {
     s.kiteAngle = Math.asin(Math.max(-1, Math.min(1, s.ky))) / DEG
     s.kiteBank = this.bank + this.direction * angle
     const strength = this.kind === 'Megaloop' ? 19 : this.kind === 'Kiteloop' ? 12 : 3
-    return strength * (this.contra ? 1.14 : 1) * Math.sin(angle / 2) ** 2
+    return strength * (1 + s.trim * .12) * (this.contra ? 1.14 : 1) * Math.sin(angle / 2) ** 2
   }
 }

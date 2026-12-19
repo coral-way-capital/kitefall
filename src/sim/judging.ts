@@ -38,13 +38,17 @@ function loopName(t: TrickStats): string {
  * direction and exit stance. Inputs alone never award a trick. */
 export function trickName(t: TrickStats): string {
   const parts: string[] = []
-  const f16 = t.unhooked && t.loops === 1 && !t.contras && t.backRolls > 0 && !t.passes && !!(t.links & links.rollLoop)
+  const extended = !!(t.links & links.extension)
+  const f16 = t.unhooked && t.loops === 1 && !t.contras && t.backRolls > 0 && !t.passes && !!(t.links & links.backLoop)
   if (t.loops) parts.push(f16 ? 'F-16' : loopName(t))
   const passRoll = t.passes ? t.passRoll : 0
   let fs = t.frontSpins
   let bs = t.backSpins
   let back = t.backRolls - t.lateBackRolls - Number(passRoll < 0) - Number(f16)
   let front = t.frontRolls - t.boogies - 2 * t.doobies - t.lateFrontRolls - Number(passRoll > 0)
+  let bends = t.unhooked && extended && !t.passes
+    ? Number(front >= 1 && !!(t.links & links.firstBend)) + Number(front >= 2 && !!(t.links & links.secondBend))
+    : 0
   let grips = t.grabMask
   if (t.passes) {
     const five = t.passes === 1 && (t.passSide < 0 ? fs : bs) === 1
@@ -55,25 +59,27 @@ export function trickName(t: TrickStats): string {
     }
     if (t.passes > 1) parts.push('Double Pass')
   } else if (t.unhooked) {
-    if (bs || fs) {
+    if ((bs || fs) && (back > 0 || bends || (!front && extended))) {
       if (back > 0) {
         parts.push(bs ? 'Back to Blind' : 'Roll to Revert')
         back--
-      } else if (front > 0) {
+      } else if (bends) {
         parts.push(bs ? 'S-Bend to Blind' : 'S-Bend to Toeside')
         front--
+        bends--
       } else parts.push(bs ? 'Raley to Blind' : 'Krypt')
       if (bs) bs--
       else fs--
-    } else if (!front && !back && !f16) {
-      if ((grips & grabBits.method) && (t.links & links.raleyGrab)) {
+    } else if (!front && !back && !f16 && extended) {
+      if ((grips & grabBits.method) && (t.links & links.raleyMethod)) {
         parts.push('Hoochie Glide')
         grips &= ~grabBits.method
       } else parts.push('Raley')
     }
   }
   if (back > 0) parts.push(multiple(back, t.unhooked && !t.passes ? 'Unhooked Back Roll' : 'Back Roll'))
-  if (front > 0) parts.push(multiple(front, t.unhooked && !t.passes ? 'S-Bend' : 'Front Roll'))
+  if (bends) parts.push(multiple(bends, 'S-Bend'))
+  if (front > bends) parts.push(multiple(front - bends, t.unhooked && !t.passes ? 'Unhooked Front Roll' : 'Front Roll'))
   if (fs) parts.push('Frontside ' + (fs * 180))
   if (bs) parts.push('Backside ' + (bs * 180))
   for (const kind of grabKinds) {
@@ -86,7 +92,7 @@ export function trickName(t: TrickStats): string {
   if (t.boardSpins) parts.push(multiple(t.boardSpins, 'Board Spin'))
   if (t.boardRemoved && !t.supermanHeld && !t.boardFlips && !t.boardSpins) parts.push('Board Off')
   if (t.helis) parts.push(multiple(t.helis, 'Heliloop'))
-  return parts.join(' + ') || 'Straight Air'
+  return parts.join(' + ') || (t.unhooked ? 'Unhooked Pop' : 'Straight Air')
 }
 interface Execution {
   error: string
@@ -108,7 +114,10 @@ function grade(s: RideState, execution: Execution): Landing['quality'] {
  * alone cannot outscore a clean technical combination at the same height.
  */
 function score(s: RideState, styleTime: number): number {
-  const amplitude = s.unhooked ? 110 + 118 * s.peak + 6 * s.speed : 38 * s.peak + 8 * s.airTime
+  const technical = s.links & links.extension || s.passes || s.backRolls || s.loops
+  const amplitude = s.unhooked
+    ? (110 + 118 * s.peak + 6 * s.speed) * (.46 + .54 * s.load) * (technical ? 1 : .65)
+    : 38 * s.peak + 8 * s.airTime
   const loops = 250 * s.loops + 225 * s.megaloops + 90 * s.helis + 135 * s.contras + 240 * s.sLoops
   const rolls = s.frontRolls + s.backRolls
   const rotations = Math.min(rolls, 3) * (s.unhooked ? 242 : 142) + Math.max(0, rolls - 3) * 55
@@ -122,7 +131,7 @@ function score(s: RideState, styleTime: number): number {
   const grabs = Math.min(grips, 2) * 110 + (s.tweaked ? 48 : 0)
   const style = board + grabs + Math.min(2, styleTime) * 52
   const categories = [loops, rotations + spins, passes, style].filter(points => points > 0).length
-  const difficulty = 1 + Math.max(0, categories - 1) * 0.12 + (s.links ? 0.045 : 0)
+  const difficulty = 1 + Math.max(0, categories - 1) * 0.12 + (s.links & ~links.extension ? 0.045 : 0)
   return (amplitude + loops + rotations + spins + timing + passes + style) * difficulty
 }
 

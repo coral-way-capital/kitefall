@@ -149,7 +149,7 @@ test('websocket origins and Caddy client addresses are checked at upgrade', asyn
   assert.equal(await refused(server, { origin: server.root }), 403)
   const forwarded = ip => ({ origin, headers: { 'X-Forwarded-For': '192.0.2.10, ' + ip } })
   const a = await connect(server, forwarded('192.0.2.20'))
-  assert.equal(a.hello.version, 1)
+  assert.equal(a.hello.version, 2)
   assert.equal(await refused(server, forwarded('192.0.2.20')), 429)
   const pop = forwarded('192.0.2.20')
   pop.headers['CF-Connecting-IP'] = '198.51.100.2'

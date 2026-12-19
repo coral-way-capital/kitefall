@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto'
-import { fps, gearKeys, positionOrder, spotKeys } from './game.bundle.mjs'
+import { fps, gearKeys, positionOrder, protocolVersion, spotKeys } from './game.bundle.mjs'
 import { ClientError, heatModes, inputDelay, isObject, Ride } from './play.mjs'
 import { currentCup, rank } from './boards.mjs'
 
@@ -114,7 +114,7 @@ export class Arena {
   }
 
   hello(now) {
-    return { type: 'hello', version: 1, now, maxPlayers: capacity, cup: currentCup(now) }
+    return { type: 'hello', version: protocolVersion, now, maxPlayers: capacity, cup: currentCup(now) }
   }
 
   browse(now) {
