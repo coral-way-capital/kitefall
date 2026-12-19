@@ -32,6 +32,12 @@ const shot = async (p, name) => {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const start = async (name, viewport, url) => {
   const page = await browser.newPage({ viewport })
+  // Capture only this page's invite. Never overwrite the user's clipboard.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {value:{
+      writeText: async text => { window.copied = text },
+    }})
+  })
   page.setDefaultTimeout(12000)
   page.on('pageerror', err => failures.push(name + ' ' + err.message))
   page.on('console', m => { if (m.type()==='error') failures.push(name + ' ' + m.text().slice(0,200)) })
@@ -64,7 +70,10 @@ try {
   const room = await p.locator('.invite-strip strong').textContent()
   assert.match(room, /^[A-Z0-9]{6}$/)
   console.log(now(),'Private lobby created at', new URL(address).origin)
-  const q = await start('Viento', { width:864, height:540 }, (process.env.KITEFALL_INVITE_URL || address) + '?room=' + room)
+  await act(p,'net-copy')
+  const invite = await p.evaluate(() => window.copied)
+  assert.equal(invite, (process.env.KITEFALL_INVITE_URL || address) + '?room=' + room)
+  const q = await start('Viento', { width:864, height:540 }, invite)
   assert.equal(await q.inputValue('#room-input'), room)
   assert.equal(await q.isChecked('#share-run'), false)
   await act(q, 'net-join')

@@ -50,7 +50,7 @@ TRIPLE_CROWN=1 KITEFALL_SMOKE_URL=https://kitefall.example.org/ npm run test:onl
 KITEFALL_SMOKE_URL=https://example.org/kitefall/ KITEFALL_INVITE_URL=https://kitefall.example.org/ npm run test:online
 ```
 
-With a new hostname, players can bring solo records across via **Records → Transfer progress**. Keep the earlier site available so players can export local saves and withdraw shared replays from the browser profile that submitted them. For an independent deployment, update the public address in [links.ts](../src/online/links.ts), the canonical link and preview metadata in [index.html](../index.html) and the address test in [kit.test.ts](../tests/kit.test.ts).
+With a new hostname, players can bring solo records across via **Records → Transfer progress**. Keep the earlier site available so players can export local saves and withdraw shared replays from the browser profile that submitted them. For an independent deployment, update the public address in [links.ts](../src/online/links.ts), the canonical link and preview metadata in [index.html](../index.html) and the address tests in [kit.test.ts](../tests/kit.test.ts) and [features.mjs](../tests/features.mjs).
 
 See [server configuration](../server/README.md) for address sharing, trusted proxies, replay storage, SQLite and content security policy. Disable CDN HTML rewriting on the game path. Never put a rider’s private profile or seat token into an invite or log.
 

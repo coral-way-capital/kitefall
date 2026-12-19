@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -7,6 +8,7 @@ import { chromium } from 'playwright'
 const dest = process.env.SCREENSHOTS
 if (dest) mkdirSync(dest, { recursive:true })
 const file = pathToFileURL(resolve(process.env.DIST_DIR || 'dist', 'index.html')).href
+const previewId = createHash('sha256').update(readFileSync(new URL('./poster.webp', file))).digest('hex').slice(0,12)
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
   args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
@@ -93,6 +95,9 @@ async function scenario(touch) {
     await choose(...sizeSet[0])
   }
   await open()
+  const base = await p.getAttribute('link[rel=canonical]', 'href')
+  assert.equal(base, 'https://kitefall.coralwaycapital.com/')
+  assert.equal(await p.getAttribute('meta[property="og:image"]', 'content'), base + 'poster.webp?v=' + previewId)
   await gallery('menu', true)
   assert.equal(await p.locator('#home [data-do=sponsor]').count(), 0)
   assert.doesNotMatch(await read('home'), /Coral Way Capital|Yuckite|Instituto Tropical/)
@@ -195,13 +200,16 @@ async function scenario(touch) {
     await act('close')
     assert.match(await read('panel'), /Tour · \d+ pts/)
     assert.equal(await p.locator('.standing').count(),4)
+    // Reading the GPU surface back into a full-size PNG waits on every
+    // frame enqueued by the accelerated two-minute simulation.
+    const cardReady = () => p.locator('.card-wrap canvas').waitFor({timeout:30000})
     await act('card')
-    await p.locator('.card-wrap canvas').waitFor()
+    await cardReady()
     const cardSize = await p.locator('.card-wrap canvas').evaluate(c=>[c.width,c.height])
     assert.deepEqual(cardSize,[1080,1350])
     await snap('postcard')
     await act('card-camera')
-    await p.locator('.card-wrap canvas').waitFor()
+    await cardReady()
     await snap('postcard-second')
     const getting = p.waitForEvent('download')
     await act('card-save')
