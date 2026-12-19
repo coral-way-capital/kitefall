@@ -17,7 +17,10 @@ export function cameraPanel(current: CameraName, live: boolean) {
 /** A tap still cycles the view. Keep a stationary touch separate from
  * swipes, interruptions and the compatibility click sent on release. */
 export function cameraHold(show: () => void) {
+  const threshold = 390
   let pending = 0
+  let started = 0
+  let held: HTMLButtonElement | undefined
   let pointer = -1
   let x = 0
   let y = 0
@@ -25,6 +28,12 @@ export function cameraHold(show: () => void) {
   const clear = () => {
     window.clearTimeout(pending)
     pointer = -1
+    held = undefined
+  }
+  const reveal = () => {
+    if (opened || !held?.offsetWidth || held.closest('[inert]')) return
+    opened = true
+    show()
   }
   document.addEventListener('pointerdown', event => {
     if (pointer === -1) opened = false
@@ -32,20 +41,25 @@ export function cameraHold(show: () => void) {
     const target = event.target.closest<HTMLButtonElement>('button[data-do="camera"]')
     if (!target || target.disabled || target.closest('[inert]')) return
     clear()
+    held = target
+    started = event.timeStamp
     pointer = event.pointerId
     x = event.clientX
     y = event.clientY
-    pending = window.setTimeout(() => {
-      if (!target.offsetWidth || target.closest('[inert]')) return
-      opened = true
-      show()
-    },390)
+    pending = window.setTimeout(reveal,threshold)
   },true)
   document.addEventListener('pointermove', event => {
     if (event.pointerId === pointer && Math.hypot(event.clientX - x,event.clientY - y) > 14) clear()
   },{capture:true,passive:true})
   for (const type of ['pointerup','pointercancel'] as const) {
-    document.addEventListener(type, event => { if (event.pointerId === pointer) clear() },true)
+    document.addEventListener(type, event => {
+      if (event.pointerId !== pointer) return
+      // A busy frame can queue touchend ahead of the timer. The input
+      // timestamps preserve the physical hold even in that order.
+      if (type === 'pointerup' && event.timeStamp - started >= threshold &&
+          Math.hypot(event.clientX - x,event.clientY - y) <= 14) reveal()
+      clear()
+    },true)
   }
   document.addEventListener('contextmenu', event => {
     if (pointer !== -1 || opened) event.preventDefault()

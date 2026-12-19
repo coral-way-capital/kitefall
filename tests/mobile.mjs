@@ -196,7 +196,7 @@ async function tutorial() {
   // Chromium can drive native uninterrupted contacts, including a long
   // press. WebKit exposes native single taps. Send the other events in
   // sequence through its DOM using the same visible target and hit test.
-  let held
+  let held, point
   async function contact(selector) {
     const xy = await p.locator(selector).evaluate(el=>{
       const r = el.getBoundingClientRect()
@@ -205,12 +205,13 @@ async function tutorial() {
       return {x,y,id:1}
     })
     held = selector
+    point = xy
     if (cdp) await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[xy]})
     else await p.locator(held).dispatchEvent('pointerdown',{pointerId:41,buttons:1,pointerType:'touch',clientX:xy.x,clientY:xy.y})
   }
   async function release(){
     if (cdp) await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-    else await p.locator(held).dispatchEvent('pointerup',{pointerId:41,pointerType:'touch'})
+    else await p.locator(held).dispatchEvent('pointerup',{pointerId:41,pointerType:'touch',clientX:point.x,clientY:point.y})
   }
   async function camera(where) {
     const selector = where+' [data-do=camera]'
@@ -226,6 +227,28 @@ async function tutorial() {
   assert.match(await read('#toast'),/Waterline/)
   await tap('#hud [data-do=camera]')
   assert.match(await read('#toast'),/Wide/)
+  // Dispatch a complete hold in a single task so no timer can run. Slow
+  // devices may deliver both events after the same long WebGL frame.
+  const counts = await p.evaluate(()=>{
+    const target = document.querySelector('#hud [data-do=camera]')
+    function attempt(ms, end, dx=0) {
+      for (const type of ['pointerdown',end]) {
+        const e = new PointerEvent(type, {
+          pointerType:'touch',pointerId:19,clientX:type==='pointerdown' ? 90:90+dx,clientY:44,bubbles:true,
+        })
+        Object.defineProperty(e,'timeStamp',{value:type==='pointerdown' ? 1000:1000+ms})
+        target.dispatchEvent(e)
+      }
+      if (document.querySelector('.camera-view')) {
+        // The release can retarget the browser click to the new backdrop.
+        document.querySelector('#overlay').dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}))
+      }
+      return document.querySelectorAll('.camera-view').length
+    }
+    return [attempt(135,'pointerup'),attempt(590,'pointercancel'),attempt(530,'pointerup',80),attempt(506,'pointerup')]
+  })
+  assert.deepEqual(counts,[0,0,0,9])
+  await tap('[data-view=Chase]')
   await contact('#touch-edge')
   await advance(p,520)
   assert.notEqual(await read('#edge-word'),'Edge')
