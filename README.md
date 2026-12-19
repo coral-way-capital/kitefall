@@ -8,7 +8,7 @@ Launch off the Gulf chop at Progreso, throw a KGB in Taíba Lagoon or race five 
 
 ## Hooked in and unhooked
 
-[**Ride Bar control**](https://kitefall.coralwaycapital.com/?play=bar) · [Watch the 42-second comparison](https://github.com/coral-way-capital/kitefall/releases/latest/download/Kitefall-Lines.mp4)
+[**Ride Bar control**](https://kitefall.coralwaycapital.com/?play=bar) · [English and Spanish controls card](https://github.com/coral-way-capital/kitefall/releases/download/v2.2.1/Kitefall-Bar-Control.pdf) · [Watch the 42-second comparison](https://github.com/coral-way-capital/kitefall/releases/latest/download/Kitefall-Lines.mp4)
 
 The lesson follows one run from a hooked boost through a raley, a handle pass and a rehook. Open it from **Controls → Bar control** or pause on the water in Free ride. Tap a shot in your results to inspect the line tension and scrub through the exact frame you changed hands.
 

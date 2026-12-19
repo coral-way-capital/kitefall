@@ -40,7 +40,7 @@ On touch, steer with the stick and use the named buttons. BS and FS are the spin
 
 ### Bar control
 
-[Try all four steps in one run](https://kitefall.coralwaycapital.com/?play=bar). These timings refer to the game clock. The lesson starts at half speed while you load and fly.
+[Try all four steps in one run](https://kitefall.coralwaycapital.com/?play=bar) or [save the controls card in English and Spanish](https://github.com/coral-way-capital/kitefall/releases/download/v2.2.1/Kitefall-Bar-Control.pdf). These timings refer to the game clock. The lesson starts at half speed while you load and fly.
 
 1. **Boost** · On a phone, hold **Edge** and slide down near full charge. With a keyboard, hold **Space** and add **I** for the last part of the load. Release the edge. With Assist off, start with the kite around 45°, raise it with **W** during the load and steer it forward with **S** as you descend. A kite parked overhead gives a short float.
 2. **Raley** · Bear off and tap **U** or **Unhook**. With Assist off, a loaded hook waits for the board to head downwind. Follow the arrow, left on the starting tack and right after switching. Keep the kite low. Cut upwind briefly, release and leave both arms long. A high kite or an immediate pull can leave you with an Unhooked Pop.
