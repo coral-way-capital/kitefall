@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#06172b" />
+    <meta name="description" content="Kitefall, a 3D kiteboarding game. Ride three spots, learn powered tricks and put together your best big-air or freestyle heat." />
+    <title>Kitefall · Kiteboarding</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%2308172a' rx='8'/%3E%3Cpath d='M5 24 35 5 24 35 19 21Z' fill='%23ddff38'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <main id="game" data-page="home">
+      <canvas id="world" aria-label="Three-dimensional kiteboarding session"></canvas>
+      <div id="cinema" aria-hidden="true"></div>
+      <section id="home" aria-label="Main menu">
+        <div class="hero" aria-hidden="true"></div>
+        <div class="hero-shade" aria-hidden="true"></div>
+        <header class="menu-header">
+          <button data-do="spot" id="spot-choice" aria-label="Change riding spot and kite size">
+            <i data-icon="pin"></i><span id="spot-name">Taíba Lagoon</span>
+            <span class="divider"></span><i data-icon="wind"></i><span id="spot-wind">24 KN</span>
+            <i data-icon="down"></i>
+          </button>
+          <div class="toolbar">
+            <button class="square" data-do="sound" aria-label="Mute audio" title="Mute audio (M)"><i data-icon="sound"></i></button>
+            <button class="square" data-do="settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
+            <button class="square" data-do="fullscreen" aria-label="Full screen" title="Full screen"><i data-icon="fullscreen"></i></button>
+          </div>
+        </header>
+        <div class="home-main">
+          <h1 class="wordmark" aria-label="Kitefall"><span>KITE</span><span>FALL</span></h1>
+          <div class="brand-line" aria-hidden="true"><b></b>Kiteboarding<b></b></div>
+          <nav id="disciplines" aria-label="Start a session"></nav>
+        </div>
+        <footer class="menu-footer">
+          <button class="text-btn" data-do="book"><i data-icon="book"></i>Trick book</button>
+          <button class="text-btn" data-do="records"><i data-icon="trophy"></i>Records</button>
+          <button class="text-btn" data-do="controls"><i data-icon="controls"></i>Controls</button>
+        </footer>
+      </section>
+
+      <section id="hud" hidden aria-label="Ride instruments">
+        <div class="top-shade"></div>
+        <div class="bottom-shade"></div>
+        <div id="score">
+          <div class="eyebrow" id="mode-name">Free ride</div>
+          <div class="score-line"><strong id="score-total">0</strong><span id="combo">×1</span></div>
+          <div id="heat-marks" hidden></div>
+          <div id="split" hidden></div>
+        </div>
+        <div id="timer" hidden></div>
+        <div class="toolbar hud-bar">
+          <button data-do="replay" id="replay-last" class="square" aria-label="Replay last jump" title="Replay last jump (R)" hidden><i data-icon="replay"></i></button>
+          <button data-do="camera" class="square" aria-label="Change camera" title="Change camera (C)"><i data-icon="camera"></i></button>
+          <button data-do="book" class="square" aria-label="Trick book" title="Trick book (K)"><i data-icon="book"></i></button>
+          <button data-do="pause" class="square" aria-label="Pause" title="Pause (Esc)"><i data-icon="pause"></i></button>
+        </div>
+        <div id="session-note" class="fine-note"></div>
+        <div id="speed">
+          <div class="speed-line"><strong id="speed-no">0</strong><span id="speed-unit">km/h</span></div>
+          <div class="ticks"><div id="speed-ticks"></div></div>
+          <div class="equipment"><i data-icon="wind"></i><span id="wind-no"></span><span class="divider"></span><span id="size-no"></span></div>
+        </div>
+        <div id="window">
+          <canvas id="dial" width="404" height="232" aria-label="Kite position in the wind window"></canvas>
+          <div id="hook">Hooked in</div>
+        </div>
+        <div id="ride-guide">
+          <div id="edge-charge" hidden>
+            <div id="edge-label"></div><div class="meter"><b id="edge-level"></b></div>
+          </div>
+          <div id="tip"></div>
+        </div>
+        <div class="readout" id="air-stats" hidden>
+          <span class="eyebrow">Height</span><div><strong id="altitude">0.0</strong> m</div>
+          <div class="flight-time"><i data-icon="clock"></i><span id="air-time"></span></div>
+        </div>
+        <div id="trick" hidden></div>
+        <div id="result-stamp" hidden aria-live="polite"></div>
+        <div id="training" hidden></div>
+      </section>
+
+      <aside id="touch" hidden aria-label="Touch controls">
+        <div id="stick"><span></span></div>
+        <div id="touch-left">
+          <button data-hold="tack">Turn</button>
+          <button data-hold="unhook" id="touch-unhook">Unhook</button>
+        </div>
+        <div id="touch-right">
+          <button data-hold="back">Back</button><button data-hold="front">Front</button>
+          <button data-hold="grab">Grab</button>
+          <button data-hold="boardOff" id="touch-off">Off</button>
+          <button data-hold="pass" id="touch-pass" hidden>Pass</button>
+          <button data-hold="loop">Loop</button><button data-hold="edge" id="touch-edge">Edge</button>
+        </div>
+      </aside>
+      <section id="replay" hidden aria-label="Instant replay">
+        <div class="top-shade"></div>
+        <div class="bottom-shade"></div>
+        <div class="replay-title"><span class="eyebrow">Instant replay</span><h2 id="film-name"></h2></div>
+        <div class="toolbar hud-bar">
+          <button class="square" data-do="save" title="Save replay" aria-label="Save replay"><i data-icon="download"></i></button>
+          <button class="square" data-do="recenter" title="Reset view" aria-label="Reset view"><i data-icon="focus"></i></button>
+          <button class="square" data-do="camera" title="Change camera (C)" aria-label="Change camera"><i data-icon="camera"></i></button>
+          <button class="square" data-do="close" title="Close replay (Esc)" aria-label="Close replay"><i data-icon="close"></i></button>
+        </div>
+        <div class="replay-hint">Drag to orbit · Scroll to zoom · H to hide controls</div>
+        <div class="replay-track">
+          <button data-do="film-play" id="film-play" class="square" title="Play or pause (Space)" aria-label="Play or pause"><i data-icon="pause"></i></button>
+          <span id="film-time"></span>
+          <input type="range" id="film-seek" aria-label="Replay position" min="0" max="100" value="0" />
+          <button data-do="film-speed" id="film-speed" title="Playback speed">0.5×</button>
+        </div>
+      </section>
+
+      <button data-do="cancel" id="recording" hidden>
+        <span id="record-progress">Recording</span> · Cancel <i data-icon="close"></i>
+      </button>
+      <section id="school" hidden aria-label="Trick book">
+        <aside class="school-panel">
+          <div class="panel-top">
+            <button data-do="close" class="square" aria-label="Close trick book" title="Back"><i data-icon="back"></i></button>
+            <h2>Trick book</h2>
+            <span class="progress-label" id="learned"></span>
+          </div>
+          <div id="groups" class="tabs"></div>
+          <div id="lessons"></div>
+          <button data-do="controls" class="text-btn"><i data-icon="controls"></i>Controls</button>
+        </aside>
+        <div id="lesson-cam">
+          <div class="demo-toolbar">
+            <button class="square" id="demo-play" data-do="film-play" aria-label="Play or pause demonstration" title="Play or pause (Space)"><i data-icon="pause"></i></button>
+            <button id="demo-speed" class="tag" data-do="demo-speed">0.5×</button>
+            <button data-do="camera" class="square" aria-label="Change preview camera" title="Change camera"><i data-icon="camera"></i></button>
+          </div>
+          <div id="demo-action"></div>
+          <div class="demo-progress"><div id="demo-level"></div>
+            <input type="range" id="demo-seek" min="0" max="100" value="0" aria-label="Demonstration position" />
+          </div>
+        </div>
+        <div class="lesson-details">
+          <div>
+            <div class="lesson-line"><h3 id="lesson-name"></h3><div id="recipe"></div></div>
+            <p id="instruction"></p>
+          </div>
+          <button data-do="practice" class="primary" id="practice">Practice <i data-icon="right"></i></button>
+        </div>
+      </section>
+      <div id="overlay" hidden>
+        <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-heading"></section>
+      </div>
+      <div id="toast" hidden role="status"></div>
+      <noscript>Enable JavaScript to ride in Kitefall.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,236 @@
+@media (min-aspect-ratio: 2/1) {
+  .hero { background-position: 55% 32% }
+}
+@media (min-aspect-ratio: 51/20) {
+  #home { background: #062345 }
+  .hero {
+    left: auto;
+    width: 239vh;
+    mask-image: linear-gradient(90deg,transparent,black 30%);
+  }
+}
+@media (max-aspect-ratio: 13/10) {
+  .hero { background-position: 48% 50% }
+  .hero-shade { background: linear-gradient(90deg,#03172ebe, #03172e3a 48%,transparent 75%),linear-gradient(0deg, #021834ad, transparent 24%) }
+  #disciplines { width: min(86%,325px); min-width: 255px }
+  .wordmark { font-size: 14.1vw }
+  .discipline { height: clamp(54px,6.85vh,84px) }
+  .lesson-details { gap: 12px; padding: 16px }
+  .lesson-line, #recipe { gap: 6px }
+}
+@media (max-aspect-ratio: 4/5) {
+  :root { --pad: 7vw; --toolbar: 37px }
+  #home { background: #04162b }
+  .hero {
+    height: 68%;
+    background-position: 75% 45%;
+    background-size: cover;
+  }
+  .hero-shade {
+    background: linear-gradient(#03152957 0%,transparent 26%,#02122a12 34%,#04162bc2 56%,#04162b 67%);
+  }
+  .home-main {
+    left: 50%;
+    top: auto;
+    bottom: max(12%,calc(env(safe-area-inset-bottom) + 73px));
+    transform: translateX(-50%);
+    align-items: center;
+  }
+  .wordmark { font-size: min(24.5vw, 11.3vh) }
+  .brand-line { font-size: clamp(9px,2.2vw,14px) }
+  .menu-header { left: var(--gap); top: max(var(--gap),env(safe-area-inset-top)) }
+  #spot-choice { font-size: 12px; gap: 6px; padding: 0 10px }
+  #spot-choice .divider { margin: 0 1px }
+  #spot-choice svg:last-child { margin-left: 0 }
+  #disciplines { min-width: 100%; margin: 3.7vh 0 0; gap: 7px }
+  .discipline { min-height: 45px; height: min(6.8vh,78px); font-size: clamp(19px,2.8vh,31px) }
+  .menu-footer {
+    left: 0;
+    right: 0;
+    justify-content: center;
+    bottom: max(3%,env(safe-area-inset-bottom));
+    gap: 5vw;
+  }
+  .menu-footer .text-btn { font-size: clamp(11px,3vw,16px); gap: 5px }
+  .key-list { grid-template-columns: 1fr; padding-right: 3px }
+  .key-row { min-height: 39px }
+  #game[data-page=school] #world { left: 0; top: 0; width: 100%; height: 43% }
+  #school {
+    grid-template-areas: "preview" "lesson" "list";
+    grid-template-columns: 100%;
+    grid-template-rows: 43% max-content auto;
+  }
+  .school-panel { border-top: 1px solid var(--rule); padding: 10px 14px 15px }
+  .panel-top { margin-bottom: 14px }
+  .school-panel .panel-top { position: absolute; top: var(--gap); left: var(--gap) }
+  .school-panel .panel-top .progress-label { display: none }
+  .school-panel .panel-top h2 { font-size: 22px; text-shadow: 0 1px 6px var(--ink) }
+  .school-panel .tabs { margin: 0 0 4px }
+  .school-panel .text-btn { display: none }
+  .lesson { min-height: 40px; font-size: 14px }
+  .lesson-details { display: block; padding: 13px 17px; max-height: 30vh }
+  .lesson-details > div { width: 100% }
+  .lesson-line { gap: 4px 12px }
+  #instruction { margin: 7px 0 10px; font-size: 12px; line-height: 1.4 }
+  #practice { min-height: 40px; width: 100%; font-size: 13px }
+  .lesson-details h3 { font-size: 21px }
+  .demo-toolbar { --toolbar: 35px; gap: 6px }
+  #recipe kbd { font-size: 10px; min-height: 20px; padding: 3px 5px }
+  #ride-guide, #game.touch #ride-guide { max-width: 88%; bottom: max(5%, env(safe-area-inset-bottom)) }
+  #game.touch #ride-guide { bottom: max(18.5%, calc(132px + env(safe-area-inset-bottom))) }
+  #tip { padding: 5px 9px; font-size: 11px }
+  #tip kbd { min-height: 18px; padding: 3px 4px; min-width: 18px }
+  #edge-charge { min-width: 135px; padding: 6px 10px }
+  #air-stats, #game.touch #air-stats { top: 33%; font-size: 15px }
+  #altitude { font-size: 38px }
+  .flight-time { font-size: 12px }
+  #result-stamp, #trick, #game.touch #result-stamp, #game.touch #trick {
+    left: var(--gap); top: max(19%, 113px); bottom: auto;
+    padding: 9px 12px;
+    max-width: 64%;
+  }
+  .stamp-name, .trick-title { font-size: 22px }
+  .fine-note { top: max(13%, 103px); font-size: 12px; padding: 7px 10px; max-width: 93% }
+  #training { top: 13%; max-width: calc(100% - var(--gap) * 2); font-size: 12px }
+  #training kbd { font-size: 11px; min-width: 19px; padding: 4px 6px }
+  #training span { gap: 2px; flex-wrap: wrap }
+  .hud-bar { --toolbar: 34px }
+  #timer { left: auto; right: var(--gap); top: calc(var(--gap) + 44px); transform: none; font-size: 22px }
+  #heat-marks span { padding: .28em .5em; min-width: 3.1em }
+  #game.touch #speed, #speed { bottom: 25%; font-size: 10px }
+  #game.touch #window, #window { bottom: 25% }
+  #game.touch #dial, #dial { width: 86px }
+  #hook { font-size: 9px }
+  #score-total, #speed-no { font-size: 32px }
+  .ticks { margin: 5px 0; width: 86px }
+  .equipment { font-size: 11px }
+  #speed-ticks { height: 4px }
+  #touch-left { left: calc(var(--gap) + 96px) }
+  #stick { width: 90px; bottom: max(20px,env(safe-area-inset-bottom)) }
+  #touch button { width: clamp(43px,12.4vw,60px); height: clamp(43px,12.4vw,60px); font-size: clamp(10px,2.55vw,13px) }
+  #touch-left, #touch-right { gap: 4px }
+  #touch-left button { width: 52px }
+  #touch-left, #touch-right { bottom: max(20px,env(safe-area-inset-bottom)) }
+  .replay-hint { font-size: 11px; max-width: 90%; text-align: center }
+  .replay-track { gap: 8px }
+  .replay-title h2 { max-width: calc(97vw - 190px); font-size: min(5vw,26px) }
+  .replay-title .eyebrow { font-size: 9px }
+  .replay-hint { bottom: max(85px,calc(var(--gap) + var(--toolbar) + 28px)) }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 745px) {
+  #touch-left, #touch-right, #stick { bottom: max(10px,env(safe-area-inset-bottom)) }
+  #game.touch #ride-guide { bottom: max(18%, calc(115px + env(safe-area-inset-bottom))) }
+  #game.touch #speed, #game.touch #window { bottom: max(30%, calc(168px + env(safe-area-inset-bottom))) }
+  #game.touch #speed .ticks { display: none }
+  #game.touch .speed-line { margin-bottom: 6px }
+  #game.touch #edge-charge { margin-bottom: 1px; padding: 5px 8px }
+  #game.touch #edge-label { font-size: 10px }
+  #game.touch .meter { height: 5px; margin-top: 4px }
+  #game.touch #tip { font-size: 10px; padding: 4px 6px }
+  #game.touch #tip .join { margin: 0 .35em }
+  .lesson-details { max-height: 32vh }
+  #instruction { font-size: 11px }
+  #trick, #result-stamp, #game.touch #result-stamp, #game.touch #trick { max-width: 69% }
+  .stamp-name, .trick-title { font-size: 18px }
+}
+@media (max-width: 370px) {
+  .toolbar { gap: 3px }
+  :root { --gap: 11px; --toolbar: 32px }
+  #spot-choice { font-size: 10px }
+  #touch-left button { width: 44px }
+  #stick { width: 79px }
+  #touch-left { left: calc(var(--gap) + 83px) }
+  #game.touch #air-stats { top: 31% }
+  #altitude { font-size: 31px }
+  #heat-marks { margin-top: 4px }
+  #combo { font-size: 10px }
+  .score-line { gap: 5px }
+  #score-total { font-size: 27px }
+  .home-main { max-width: 88vw }
+  .text-btn { font-size: 11px }
+  .choice { min-height: 76px; padding: 10px }
+  .choice b { font-size: 15px; gap: 5px }
+  .choice .setting-value { padding: 5px; font-size: 12px }
+  .choice small { font-size: 10px }
+}
+@media (min-aspect-ratio: 4/5) and (max-height: 620px) {
+  :root {
+    --pad: max(5.5vw, env(safe-area-inset-left));
+    --gap: clamp(13px, 3.3vh,22px);
+    --toolbar: clamp(32px, 7vh, 39px);
+    --book-width: clamp(206px, 30vw, 270px);
+    --detail-height: clamp(119px, 26vh, 146px);
+  }
+  .menu-header { right: max(var(--gap),env(safe-area-inset-right)) }
+  #spot-choice { font-size: 11px }
+  .wordmark { font-size: min(12vw, 18.5vh) }
+  .brand-line { font-size: clamp(8px, 1.85vh, 12px) }
+  .home-main { top: 50.5% }
+  #disciplines { min-width: min(246px,36vw); width: 84%; margin-top: 5.6vh; gap: 1.3vh }
+  .discipline { height: clamp(35px, 9vh, 52px); font-size: clamp(16px, 3.9vh, 23px) }
+  .menu-footer { bottom: max(1.8vh,env(safe-area-inset-bottom)) }
+  .text-btn { font-size: clamp(11px, 2.55vh, 14px) }
+  #panel { padding: 18px 24px; width: min(480px,95%); border-radius: 8px }
+  .panel-top { margin-bottom: 12px }
+  .panel-top h2 { font-size: 27px }
+  .panel-top .square { --toolbar: 31px }
+  .primary, .secondary { min-height: 40px; font-size: 13px }
+  .key-row { min-height: 32px; font-size: 12px }
+  .setting, .log-row { min-height: 42px; font-size: 13px }
+  .school-panel { padding: var(--gap) 12px 6px max(12px, env(safe-area-inset-left)) }
+  .school-panel .panel-top { gap: 8px; margin-bottom: 6px }
+  .school-panel h2, .lesson-details h3 { font-size: 20px }
+  .school-panel .tabs { margin-bottom: 6px }
+  .tabs button { min-height: 24px }
+  .lesson { min-height: 34px; font-size: 13px; padding: 6px 11px }
+  .lesson-details { padding: 10px 15px; gap: 8px }
+  .lesson-line { gap: 6px }
+  #practice { font-size: 12px; padding: 0 12px }
+  #recipe { gap: 2px }
+  #recipe kbd { min-height: 18px; padding: 4px; font-size: 10px }
+  #instruction { font-size: 11px; margin-top: 5px; line-height: 1.35 }
+  #hud, #touch, #replay { --gap: max(12px, env(safe-area-inset-left)) }
+  .hud-bar { top: 10px; right: max(10px,env(safe-area-inset-right)) }
+  #score { top: 10px }
+  #score-total, #speed-no { font-size: 27px }
+  .eyebrow { font-size: 9px }
+  #combo { font-size: 10px }
+  #timer { top: 9px; padding: 6px 16px; font-size: 23px }
+  #heat-marks { margin-top: 5px }
+  #heat-marks span { padding: .2em .35em; min-width: 2.6em }
+  .fine-note { font-size: 11px; padding: 6px 12px; top: 16% }
+  #edge-charge { min-width: 135px; padding: 6px 9px; margin-bottom: 4px }
+  #tip { padding: 5px 8px; font-size: 11px }
+  #tip kbd { padding: 4px; min-height: 16px; min-width: 16px }
+  #game.touch #ride-guide { max-width: 42%; bottom: 9px }
+  #game.touch #tip, #edge-label { font-size: 10px }
+  #air-stats { font-size: 17px }
+  #game.touch #air-stats { top: 16% }
+  #altitude { font-size: 30px }
+  .trick-title, .stamp-name { font-size: 19px }
+  #trick, #result-stamp { padding: 8px 10px; border-left-width: 2px }
+  #result-stamp { top: 30% }
+  #game.touch #result-stamp { top: 26%; max-width: 29% }
+  #game.touch #trick { top: 26%; max-width: 25% }
+  .stamp-score { margin-top: .16em; font-size: 12px }
+  #training { top: 20%; font-size: 11px }
+  #training span, #game.touch #training span { display: none }
+  #game.touch #training { padding: 5px 8px }
+  #dial { width: 105px }
+  #game.touch #dial { width: 82px }
+  #speed-ticks { height: 4px }
+  .speed-line span, .equipment { font-size: 10px }
+  #hook { font-size: 9px }
+  .ticks { margin: 5px 0; width: 76px }
+  #stick { width: clamp(78px, 23vh, 122px); bottom: max(10px,env(safe-area-inset-bottom)) }
+  #touch-left, #touch-right { gap: 4px; bottom: max(10px,env(safe-area-inset-bottom)) }
+  #touch-left { left: calc(var(--gap) + clamp(84px, 24vh, 131px)) }
+  #touch button { font-size: 10px; width: clamp(44px, 12vh, 56px); height: clamp(43px, 12vh, 55px) }
+  #game.touch #window, #game.touch #speed { bottom: 32% }
+  #game.touch #speed .ticks { display: none }
+  #game.touch .speed-line { margin-bottom: 6px }
+  .replay-hint { bottom: 70px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before { animation: none !important; transition: none !important }
+}

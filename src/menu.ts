@@ -1,0 +1,237 @@
+import { actions, cameras, formatTime, gear, gearKeys, modeKeys, modes, number, spots, spotKeys } from './catalog'
+import type { Device, Mode, Spot } from './catalog'
+import { icon } from './icons'
+import type { Records, Session, Settings } from './session'
+
+export const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+export const visible = (id: string, show: boolean) => { el(id).hidden = !show }
+
+export function label(id: string, text: string) {
+  const node = el(id)
+  if (node.textContent !== text) node.textContent = text
+}
+
+export function caps(action: string, device: Device, active = false) {
+  const text = actions[action][device]
+  const buttons = device === 'keys' ? text.split(' ') : [text]
+  return buttons.map(b => `<kbd class="${active ? 'active' : ''}">${b}</kbd>`).join('')
+}
+
+let toastId = 0
+export function toast(text: string, duration = 1650) {
+  clearTimeout(toastId)
+  label('toast', text)
+  visible('toast', true)
+  toastId = window.setTimeout(() => visible('toast', false), duration)
+}
+
+export function createMenu() {
+  el('disciplines').innerHTML = modeKeys.map(mode => {
+    const m = modes[mode]
+    return `<button class="discipline" data-do="start" data-mode="${mode}" aria-label="Start ${m.name}">
+      ${icon(m.icon)}<span class="mode-label">${m.name}</span>
+      <span class="time-label">${m.seconds ? formatTime(m.seconds) : ''}</span>
+      ${icon('next')}</button>`
+  }).join('')
+}
+
+export function highlight(mode: Mode) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.discipline')) {
+    button.classList.toggle('active', button.dataset.mode === mode)
+  }
+}
+
+export function refreshOptions(settings: Settings) {
+  const preset = spots[settings.spot]
+  label('spot-name', preset.name)
+  label('spot-wind', preset.wind + ' KN')
+  const mute = document.querySelector<HTMLButtonElement>('[data-do="sound"]')!
+  mute.innerHTML = icon(settings.sound ? 'sound' : 'muted')
+  mute.title = (settings.sound ? 'Mute' : 'Enable') + ' audio (M)'
+  mute.setAttribute('aria-label', mute.title)
+  const fullscreen = document.querySelector<HTMLButtonElement>('[data-do="fullscreen"]')!
+  fullscreen.hidden = !document.fullscreenEnabled
+  fullscreen.innerHTML = icon(document.fullscreenElement ? 'exit' : 'fullscreen')
+  fullscreen.title = document.fullscreenElement ? 'Exit full screen' : 'Full screen'
+  fullscreen.setAttribute('aria-label', fullscreen.title)
+}
+
+export function displaySpeed(speed: number, knots: boolean) {
+  return Math.round(speed * (knots ? 1.94384 : 3.6))
+}
+
+export function button(id: string, text: string, glyph: string, css = 'secondary') {
+  return `<button data-do="${id}" class="${css}">${icon(glyph)} ${text}</button>`
+}
+
+export function panel(title: string, body: string, wide = false, canClose = true) {
+  visible('overlay', true)
+  const element = el('panel')
+  element.classList.toggle('wide', wide)
+  element.innerHTML = `<div class="panel-top"><h2 id="panel-heading">${title}</h2>
+    ${canClose ? '<button data-do="close" class="square" aria-label="Close">' + icon('close') + '</button>' : ''}</div>${body}`
+  element.scrollTop = 0
+}
+
+export function settingsPanel(settings: Settings, home: boolean) {
+  const row = (setting: keyof Settings, name: string, value: string | boolean, caption = '') => {
+    const toggle = typeof value === 'boolean'
+    const control = toggle ? '<span class="switch"></span>' : `<span class="setting-value">${value}${icon('next')}</span>`
+    return `<button class="setting" data-do="option" data-key="${setting}"
+      ${toggle ? 'role="switch" aria-checked="' + value + '"' : ''}>
+      <span>${name}${caption ? '<small>' + caption + '</small>' : ''}</span>${control}</button>`
+  }
+  const preset = settings.quality
+  const qualityLabel = { auto: 'Adaptive', low: 'Performance', high: 'High' }[preset]
+  panel('Settings', [
+    row('sound', 'Audio', settings.sound),
+    row('music', 'Music', settings.music),
+    row('quality', 'Graphics', qualityLabel),
+    row('camera', 'Ride camera', settings.camera),
+    row('gear', 'Kit color', `<span class="swatch" style="background:${gear[settings.gear][0]}"></span>${settings.gear}`),
+    row('motion', 'Camera motion', settings.motion),
+    row('hints', 'Riding hints', settings.hints),
+    row('ghost', 'Kitecross ghost', settings.ghost, 'Race your best time at each spot.'),
+    row('knots', 'Board speed', settings.knots ? 'Knots' : 'km/h'),
+    row('assist', 'Kite assist', settings.assist, settings.assist
+      ? 'Automatic send and landing redirect.' : 'Manual send and redirect. Use kite controls.'),
+    `<div class="panel-bottom">
+      ${button('controls', 'Controls', 'controls')}
+      ${button('close', home ? 'Done' : 'Back', 'check', 'primary')}
+    </div>`,
+  ].join(''))
+}
+
+export function cycleSetting(settings: Settings, key: keyof Settings, delta = 1) {
+  const next = <T,>(collection: readonly T[], value: T): T => {
+    const i = collection.indexOf(value)
+    return collection[(i + delta + collection.length) % collection.length]
+  }
+  switch (key) {
+    case 'camera': settings.camera = next(cameras, settings.camera); break
+    case 'gear': settings.gear = next(gearKeys, settings.gear); break
+    case 'quality': settings.quality = next(['auto', 'high', 'low'] as const, settings.quality); break
+    case 'spot': settings.spot = next(spotKeys, settings.spot); settings.kiteSize = 0; break
+    case 'kiteSize': settings.kiteSize = next([0, 7, 8, 9, 10, 12], settings.kiteSize); break
+    case 'music':
+      settings.music = !settings.music
+      if (settings.music) settings.sound = true
+      break
+    default: settings[key] = !settings[key]
+  }
+}
+
+export function spotPanel(spot: Spot, size: number) {
+  const list = spotKeys.map(key => {
+    const place = spots[key]
+    return `<button class="choice ${key} ${spot === key ? 'selected' : ''}" data-do="location" data-location="${key}" aria-pressed="${spot === key}">
+      <span><b>${place.name} ${spot === key ? icon('check') : ''}</b>
+      <small>${place.region} · ${place.water}</small></span>
+      <span class="setting-value">${icon('wind')} ${place.wind} kn</span>
+    </button>`
+  }).join('')
+  panel('Choose a spot', list + `
+    <button class="setting" data-do="option" data-key="kiteSize">
+      <span>Kite size<small>Smaller kites loop faster. Larger kites add lift.</small></span>
+      <span class="setting-value">${size ? size + ' m²' : 'Auto · ' + spots[spot].size + ' m²'} ${icon('next')}</span>
+    </button>
+    <div class="panel-bottom">${button('close', 'Done', 'check', 'primary')}</div>`)
+}
+
+export function controlsPanel(device: Device) {
+  const devices = { keys: 'Keyboard', pad: 'Gamepad', touch: 'Touch' }
+  const tabs = Object.entries(devices).map(([key, text]) =>
+    `<button class="${device === key ? 'selected' : ''}" data-do="device" data-device="${key}">${text}</button>`)
+  const table = Object.entries(actions).map(([id, item]) =>
+    `<div class="key-row">${item.label}<span>${caps(id, device)}</span></div>`)
+  panel('Controls', `
+    <div class="tabs">${tabs.join('')}</div>
+    <div class="key-list">${table.join('')}</div>
+    <p class="key-note">You ride automatically. Load the edge, then release at full power. Loop early for a megaloop or on descent for a heliloop. Unhook on the water for a low raley.</p>
+    <p class="key-note">With kite assist off, raise the kite just before takeoff, then dive it gently and turn downwind as you land.</p>
+    ${device === 'keys' ? '<p class="key-note">Arrow keys also steer. L also loops. M toggles sound and H hides the display.</p>' : ''}
+    <div class="panel-bottom">${button('close', 'Got it', 'check', 'primary')}</div>`, true)
+}
+
+function stat(name: string, value: string) {
+  return `<div><b>${value}</b><span>${name}</span></div>`
+}
+
+function log(name: string, value: string) {
+  return `<div class="log-row"><span>${name}</span><b>${value}</b></div>`
+}
+
+export function recordsPanel(r: Records, total: number) {
+  const scores = modeKeys.map(m => {
+    const score = r.sessions[m]
+    const name = m === 'cross' ? 'Kitecross · All spots' : modes[m].name
+    return log(name, score ? (m === 'cross' ? score.toFixed(2) + ' s' : number.format(score)) : '—')
+  }).join('')
+  panel('Records', `
+    <div class="stats">
+      ${stat('Height', r.highest.toFixed(1) + ' m')}
+      ${stat('Hang time', r.longest.toFixed(1) + ' s')}
+      ${stat('Landings', number.format(r.landed))}
+    </div>
+    ${log('Best trick', '<span id="record-name"></span>')}
+    ${scores}
+    ${log('Tricks landed', r.learned.length + ' / ' + total)}
+    <div class="panel-bottom">${button('book', 'Trick book', 'book', 'primary')}</div>`)
+  label('record-name', r.mostPoints ? r.bestMove + ' · ' + number.format(r.mostPoints) : '—')
+}
+
+export function pausePanel(session: Session, replay: boolean) {
+  panel('Paused', `
+    <p>${modes[session.mode].name} · ${formatTime(session.elapsed)} on the water</p>
+    <div class="action-stack">
+      ${button('resume', 'Resume', 'play', 'primary')}
+      ${replay ? button('replay', 'Replay last jump', 'replay') : ''}
+      ${button('restart', 'Restart', 'restart')}
+      ${button('book', 'Trick book', 'book')}
+      ${button('controls', 'Controls', 'controls')}
+      ${button('settings', 'Settings', 'settings')}
+      ${button('finish', 'End session', 'flag')}
+      ${button('home', 'Main menu', 'home', 'text-btn')}
+    </div>`)
+}
+
+export function savePanel(mime: string, speed: number, seconds: number) {
+  const format = mime.includes('mp4') ? 'MP4' : 'WebM'
+  panel('Save replay', `
+    <p>Save a clean frame from this angle.${mime
+      ? ' You can also record the full jump at ' + speed + '× speed. Keep this tab open for ' + Math.ceil(seconds) + ' seconds.'
+      : ' Your browser supports still images only.'}</p>
+    <div class="panel-bottom">
+      ${button('photo', 'Photo · PNG', 'camera', mime ? 'secondary' : 'primary')}
+      ${mime ? button('record', 'Video · ' + format, 'video', 'primary') : ''}
+    </div>`)
+}
+
+export function resultsPanel(session: Session, hasClip: boolean, race: { cleared: number; count: number; penalty: number }) {
+  const { mode, elapsed, landed, peak, longest, previousBest, counting, score, best } = session
+  const free = mode === 'free'
+  const cross = mode === 'cross'
+  const improved = cross ? score > 0 && (!previousBest || score < previousBest) : score > previousBest
+  const title = free ? 'Session recap' : cross ? score ? 'Finish line' : 'Course ended' : 'Heat results'
+  let sub = modes[mode].name + ' · ' + formatTime(elapsed) + ' on the water'
+  if (cross) sub = `${race.cleared} / ${race.count} gates cleared · ${race.penalty} s penalty`
+  else if (!free) sub = session.heatWon ? 'Heat target beaten' : `${counting.length} / 3 tricks · Target ${number.format(modes[mode].target)} pts`
+  if (improved) sub += cross ? ' · Overall best' : ' · Personal best'
+  else if (cross && session.spotBest) sub += ' · Spot best'
+  panel(title, `
+    <div class="finish-score">${cross ? score ? score.toFixed(2) : 'DNF' : number.format(score)}
+      <small>${cross ? score ? 'seconds' : '' : 'pts'}</small>
+    </div>
+    <p class="score-note">${sub}</p>
+    <div class="stats">
+      ${stat('Top height', peak.toFixed(1) + ' m')}
+      ${stat('Hang time', longest.toFixed(1) + ' s')}
+      ${stat('Landings', String(landed))}
+    </div>
+    ${(free && best ? [best] : counting).map(l => log(l.name, number.format(l.points))).join('')}
+    <div class="action-stack panel-bottom">
+      ${button('restart', 'Ride again', 'restart', 'primary')}
+      ${hasClip ? button('best-replay', 'Replay', 'replay') : ''}
+      ${button('home', 'Menu', 'home')}
+    </div>`, false, false)
+}
