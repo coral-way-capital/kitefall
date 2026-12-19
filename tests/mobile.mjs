@@ -55,9 +55,12 @@ async function page(touch = true) {
 }
 
 const advance = (p,ms=45) => p.evaluate(ms=>window.step(ms),ms)
+// This suite freezes requestAnimationFrame until step(). Artwork finishes
+// on the browser clock, so waiting on another game frame can deadlock.
+const ready = p => p.waitForFunction(()=>!document.getElementById('game').inert, undefined, {polling:20})
 async function open(p,url = game) {
   await p.goto(url,{waitUntil:'domcontentloaded'})
-  await p.waitForFunction(()=>!document.getElementById('game').inert)
+  await ready(p)
   await p.evaluate(()=>document.fonts.ready.then(()=>window.step(40)))
   assert.equal(await p.isVisible('#launch'),false)
   await p.addStyleTag({content:'* {animation-duration:0s!important; transition:none!important}'})
@@ -508,7 +511,8 @@ async function startup() {
       HTMLImageElement.prototype.decode = () => new Promise(()=>{})
     })
     await p.goto(url({play:'bar'}),{waitUntil:'domcontentloaded'})
-    await p.waitForSelector('#game[data-page=ride]')
+    await ready(p)
+    assert.equal(await p.getAttribute('#game','data-page'),'ride')
     await p.evaluate(()=>document.fonts.ready)
     assert.equal(await p.isVisible('#launch'),true)
     assert.equal(await p.textContent('#launch-hook'),'Hooked in')
