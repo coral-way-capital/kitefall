@@ -74,7 +74,7 @@
   #field:not(.open-list) .race-row { display: none }
   .field-title { padding: 4px 0 }
   .field-title b { display: flex; align-items: center; gap: 6px }
-  #live-move, #competition-note { top: max(29%, 175px); max-width: 78% }
+  #live-move, #competition-note { top: max(21%, 139px); max-width: 78% }
   .heat #live-move { display: none }
   .heat #result-stamp, .heat #trick, #game.touch.heat #result-stamp, #game.touch.heat #trick { max-width: 56% }
   #practice-speed { top: calc(var(--gap) + 39px); right: var(--gap); left: auto; height: 28px; translate: none }
@@ -88,3 +88,28 @@
   #practice-speed { min-width: 70px; font-size: 10px; height: 28px }
   #live-move { display: none !important }
 }
+/* Waterline fills the center with the rider. Keep directions beside
+   the action, or under the clock in the spare strip on a tall phone. */
+@media (aspect-ratio > 4/5) {
+  .waterline :is(#competition-note,#live-move,#session-note) {
+    top:clamp(92px,21%,184px); left:var(--gap); max-width:min(300px,25%);
+    text-align:left; transform:none; line-height:1.36;
+  }
+  .waterline #session-note { max-width:min(335px,25%) }
+  @media (max-height:560px) {
+    .waterline :is(#competition-note,#live-move,#session-note) { padding:6px 8px; font-size:10px }
+  }
+}
+@media (max-aspect-ratio:4/5) {
+  .waterline #competition-note { top:calc(var(--gap) + 122px); max-width:89%; padding:5px 8px }
+  .waterline #session-note { top:calc(var(--gap) + 88px); padding:5px 8px }
+  .waterline:has(#field.open-list) #competition-note { visibility:hidden }
+}
+/* A move or landing gets priority over transient competition hints. */
+#game.waterline:has(:is(#trick,#result-stamp):not([hidden])) :is(#competition-note,#live-move) {
+  visibility:hidden;
+}
+@media (min-width:871px) and (min-height:646px) and (aspect-ratio > 4/5) {
+  #game.heat #air-stats { top:max(33%,calc(var(--gap) + 175px)) }
+}
+#game.heat:has(#field.open-list) #air-stats { visibility:hidden }

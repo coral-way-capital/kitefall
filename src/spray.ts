@@ -178,7 +178,10 @@ export class Spray {
       const nx = s.tack * Math.sin(s.heading)
       const nz = s.tack * Math.cos(s.heading)
       const width = 0.42 + age * 1.66 + 0.22 * s.edge + 0.75 * s.compression
-      const strength = s.y > 0.05 ? 0 : Math.min(1, s.speed / 7 + s.crash) * (1 - i / (rows - 1)) ** 1.65
+      // At the start of a ride or replay the history may be shorter
+      // than the foam trail. Feather its oldest edge into the water.
+      const fade = THREE.MathUtils.smoothstep(index - i * 3, 0, 22)
+      const strength = s.y > 0.05 ? 0 : fade * Math.min(1, s.speed / 7 + s.crash) * (1 - i / (rows - 1)) ** 1.65
       for (let j = 0; j < across; j++) {
         const u = (2 * j) / (across - 1) - 1
         const dist = u * width + (0.125 + s.edge * 0.4) * (1 + Math.min(age, 0.5))

@@ -22,6 +22,8 @@ import { Field } from './online/display'
 import { mergeRecords } from './online/run'
 import type { Run } from './online/run'
 import { partnerPanel } from './partner'
+import { prepareInk } from './brand/ink'
+import { transferPanel } from './transfer'
 import { Soundscape } from './audio'
 import { Recording, savePhoto, videoType } from './capture'
 import { cameras, modes, spots, tricks } from './catalog'
@@ -41,11 +43,12 @@ import { Simulation } from './sim'
 import { World } from './world'
 
 type Page = 'kit' | 'home' | 'ride' | 'school' | 'replay'
-type Dialog = 'card' | 'pause' | 'settings' | 'results' | 'controls' | 'spot' | 'records' | 'save' | 'error' | 'online' | 'sponsor' | 'tour'
+type Dialog = 'card' | 'pause' | 'settings' | 'results' | 'controls' | 'spot' | 'records' | 'progress' | 'save' | 'error' | 'online' | 'sponsor' | 'tour'
 type Location = { page: Page; dialogs: Dialog[] }
 
 installIcons()
 createMenu()
+void prepareInk()
 const settings = loadSettings()
 const records = loadRecords()
 const book = new Book(records,selectLesson)
@@ -239,6 +242,10 @@ function renderDialog() {
   if (dialog === 'controls') controlsPanel(device)
   if (dialog === 'spot') spotPanel(settings.spot, settings.kiteSize)
   if (dialog === 'records') recordsPanel(records, tricks.length)
+  if (dialog === 'progress') transferPanel(records, passport, book, () => {
+    eventStop = series[Math.max(0, passport.next)]
+    close()
+  })
   if (dialog === 'save') {
     const seconds = director ? clip.frames.reduce((total, _, i) => total + 1 / fps / editShot(clip, i).speed, 0) :
       clip.frames.length / fps / clipSpeed
@@ -597,6 +604,7 @@ function act(command: string, data: DOMStringMap = {}) {
       refreshView()
       dirty = true
       break
+    case 'kit-flip': locker?.flip(); break
     case 'kit-color':
     case 'kit-view': locker?.preview(data); break
     case 'kit-apply':
@@ -684,6 +692,7 @@ function act(command: string, data: DOMStringMap = {}) {
     case 'record': saveVideo(); break
     case 'spot':
     case 'controls':
+    case 'progress':
     case 'records':
     case 'settings': openDialog(command); break
     case 'location':

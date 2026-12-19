@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Form, accent, black, panel, ringIndices, shade, skin, suit, tau } from './forms'
+import { sleeve } from './sleeve'
 
 type Ring = [station: number, width: number, depth: number, color: number]
 // Each profile is measured along two bones. Station 1 is the knee or elbow.
@@ -65,14 +66,14 @@ export class Limb {
   private readonly axis = new THREE.Vector3()
   private readonly bend = new THREE.Vector3()
   private readonly radius = new THREE.Vector3()
-  private readonly joint = new THREE.Vector3()
+  readonly joint = new THREE.Vector3()
   private readonly upper = new THREE.Vector3()
   private readonly lower = new THREE.Vector3()
   private readonly center = new THREE.Vector3()
   private readonly tangent = new THREE.Vector3()
   private readonly depth = new THREE.Vector3()
 
-  constructor(kind: 'arm' | 'leg', compact = false) {
+  constructor(kind: 'arm' | 'leg', compact = false, side = 0) {
     const isArm = kind === 'arm'
     this.boneA = lengths[kind][0]
     this.boneB = lengths[kind][1]
@@ -98,7 +99,9 @@ export class Limb {
     geometry.setAttribute('position', this.vertices)
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
     geometry.setIndex(ringIndices(this.shape.length, sides))
-    this.mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .49 }))
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .49 })
+    if (isArm && side) sleeve(geometry, material, side, arm.map(row => row[0]), sides, this.boneA)
+    this.mesh = new THREE.Mesh(geometry, material)
     this.mesh.frustumCulled = false
     this.mesh.name = 'Rider / ' + kind
   }

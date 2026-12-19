@@ -177,6 +177,7 @@ export class Instruments {
     const charging = s.charge > 0
     const stamp = !flying && !charging && session.elapsed < this.stampUntil
     el('game').classList.toggle('touch', touch)
+    el('game').classList.toggle('waterline', settings.camera === 'Waterline')
     visible('touch', touch)
     visible('touch-off', !s.unhooked)
     visible('touch-pass', s.unhooked)

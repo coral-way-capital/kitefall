@@ -56,11 +56,6 @@
 .tour-goal .icon { color: var(--gold); flex: none }
 .tour-goal.won .icon { fill: currentColor }
 .tour-pick .net-actions button { font-size: 13px; min-height: 45px }
-.playon-credit { width: 100%; font-size: 13px; text-align: center; color: var(--paper); padding: 14px 0 0 }
-.playon-credit small { display: block; font-size: 10px; margin-bottom: 4px; color: var(--soft); letter-spacing: .12em; font-weight: 700; text-transform: uppercase }
-.playon-credit .icon { width: 13px; margin-left: 5px }
-.playon-credit i { display: inline-block; width: 4px; height: 4px; background: var(--teal); vertical-align: middle; margin: 0 10px }
-.playon-credit:hover { color: var(--teal) }
 @media (max-width:720px) {
   .tour-layout { display: flex; flex-direction: column; margin-top: 15px; gap: 10px }
   .tour-stops { max-height: max(105px,22vh); padding-right: 6px }
@@ -108,9 +103,6 @@
   #panel .tour-info p br { display:none }
   .tour-goal { padding:6px; margin:4px 0; font-size:11px }
   .tour-pick .net-actions { margin-top:6px }
-  .tour-pick .playon-credit { font-size:11px; padding-top:7px }
-  .tour-pick .playon-credit small { display:none }
-  .tour-pick .partner-line { margin-top:6px; font-size:11px }
 }
 
 #panel:has(.card-wrap) { padding:16px 20px 19px; width:min(490px,95%) }

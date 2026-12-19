@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Form } from '../rider/forms'
+import { stamp } from '../brand/ink'
 
 const lime = '#d9ff38'
 const ink = '#0b1721'
@@ -82,7 +83,13 @@ export function ribbonPrint(finish: boolean) {
   for (const side of [-1, 1]) {
     ctx.save()
     ctx.translate(side > 0 ? 1520 : 0, 0)
-    checks(ctx, 10, 4, 40)
+    if (finish) {
+      // Register the jersey emblem on the inside edge of each finish flag.
+      // Keep the central FINISH label, directional arrows and checks clear.
+      if (side > 0) ctx.translate(160, 0)
+      checks(ctx, 6, 4, 40)
+      stamp(ctx, 'echo', side > 0 ? -75 : 315, 80, 98, 98)
+    } else checks(ctx, 10, 4, 40)
     ctx.restore()
     arrow(ctx, 960 + 404 * side, 80, -side * Math.PI / 2, finish ? lime : ink)
   }

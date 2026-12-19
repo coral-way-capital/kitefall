@@ -65,3 +65,59 @@
   #spot-choice .divider, #spot-wind, #spot-choice svg:nth-of-type(2) { display:none }
   #spot-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 }
+
+/* Studio controls sit outside the modeled gear and stay off the riding HUD. */
+.kit-drag { gap:18px; white-space:nowrap; font-size:12px; color:var(--muted) }
+.kit-drag button, .kit-credit {
+  pointer-events:auto; display:flex; justify-content:center; align-items:center; gap:7px;
+  font-size:12px; color:var(--paper); font-weight:650; padding:9px 12px;
+}
+.kit-drag button {
+  background:rgba(4,19,37,.83); border:1px solid #fff3; border-radius:40px; min-height:38px;
+}
+.kit-drag button:hover, .kit-credit:hover { color:var(--lime) }
+#panel .kit-credit { margin:12px auto -6px; color:var(--muted) }
+#panel .kit-credit:hover { color:var(--teal) }
+#panel:has(.team-credits) { width:min(530px,97%) }
+#panel:has(.team-credits) .panel-top { margin-bottom:17px }
+.team-credits > * {
+  padding:20px 0; border-top:1px solid var(--rule); display:flex; color:var(--paper);
+  align-items:center; text-decoration:none; gap:clamp(12px,1.7vw,22px);
+}
+.team-credits > :last-child { padding-bottom:4px }
+.team-art {
+  position:relative; overflow:hidden; flex:none; display:grid; place-items:center;
+  width:30%; aspect-ratio:1.42; border-radius:6px; box-shadow:inset 0 0 0 1px #ffffff20;
+}
+.team-art img { width:81%; display:block; z-index:1 }
+.team-jersey { background:linear-gradient(114deg,#ff4725 9%,#983025 10% 12%,#19232f 12.5% 88%,#ff522b 89%) }
+.team-jersey img { width:49% }
+.team-jersey::before, .team-kite::before { content:""; position:absolute; border-block:1px dashed #ffffff64; inset:7% 0 }
+.team-board { background:linear-gradient(133deg,#f9d870 0 11%,#fc7d39 11.3% 15%,#102c35 15.5% 79%,#18b8a8 80% 86%,#54eddd 86%) }
+.team-kite { background:linear-gradient(164deg,#ed4d29 15%,#132c3e 15.7% 21%,#fff6dd 21.5% 76%,#132c3e 76.8% 81%,#ed4d29 82%) }
+.team-kite img { transform:rotate(-12deg) }
+.team-info small { display:block; color:var(--teal); font-size:10px; font-weight:780; letter-spacing:.1em; line-height:1.3; text-transform:uppercase }
+.team-info h3 { font:750 clamp(15px,3.8vw,21px)/1.16 var(--body); margin:5px 0 0; letter-spacing:-.03em; text-transform:none; transform:none }
+#panel .team-info p { font-size:13px; line-height:1.42; margin:5px 0 0 }
+#panel .team-contact { margin-top:12px; display:flex; flex-wrap:wrap; gap:9px 20px }
+.team-contact a { display:flex; align-items:center; gap:6px; text-decoration:none; font-weight:710; font-size:12px; color:var(--muted); padding:4px 0 }
+.team-contact .partner-cta { color:var(--lime) }
+.team-credits > a:hover h3, .team-contact a:hover { text-decoration:underline; text-underline-offset:3px }
+.team-credits .icon { width:15px; height:15px; flex:none; margin-left:auto }
+.team-contact .icon { width:12px; height:12px }
+@media (max-width:880px), (max-height:515px), (max-aspect-ratio:1/1) {
+  .kit-drag { gap:8px; bottom:max(9px,env(safe-area-inset-bottom)) }
+  .kit-drag span { display:none }
+  .kit-drag button { padding:7px 11px; font-size:11px; min-height:33px }
+}
+@media (max-aspect-ratio:1/1), (max-width:615px) and (orientation:portrait) {
+  .kit-drag { bottom:calc(var(--shelf) + 11px) }
+}
+@media (max-width:440px), (max-height:539px) {
+  .team-credits > * { padding:15px 0; gap:10px }
+  .team-info small { font-size:9px; letter-spacing:.055em }
+  .team-art { width:26%; aspect-ratio:1.12 }
+  #panel .team-info p, .team-contact a { font-size:11px }
+  #panel .team-contact { margin-top:6px; gap:4px 12px }
+  .team-credits > a > .icon { width:12px }
+}

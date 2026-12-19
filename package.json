@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build && npm run build:server",
     "preview": "vite preview",
     "test": "node --import tsx --test tests/*.test.ts",
+    "test:transfer": "node tests/transfer.mjs",
     "test:features": "node tests/features.mjs",
     "test:series": "TRIPLE_CROWN=1 node tests/multiplayer.mjs",
     "test:online": "node tests/multiplayer.mjs",

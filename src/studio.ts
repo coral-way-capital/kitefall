@@ -5,7 +5,7 @@ import { Rider } from './rider'
 import { Twintip } from './rider/equipment'
 import { Simulation, type RideState } from './sim'
 
-export type StudioView = 'rider' | 'air' | 'kite' | 'board'
+export type StudioView = 'rider' | 'jersey' | 'air' | 'kite' | 'board'
 
 // A seamless cyclorama behind the product. All shading is in linear space.
 const background = /* glsl */ `
@@ -133,7 +133,7 @@ export class GearStudio {
     board.visible = view === 'board'
     rig.visible = view === 'kite'
     this.kite.lines.visible = view === 'air'
-    this.rider.group.visible = view === 'rider' || view === 'air'
+    this.rider.group.visible = view === 'rider' || view === 'jersey' || view === 'air'
     let angle: number, pitch: number, halfHeight: number
 
     if (view === 'rider') {
@@ -144,6 +144,16 @@ export class GearStudio {
       halfHeight = Math.max(1.165, .813 / ratio)
       this.platform.scale.setScalar(.94)
       this.shadow.set(.73, .195, .97)
+    } else if (view === 'jersey') {
+      // Place the camera at chest height and turn about the print so the
+      // front and back stay centered even in a very narrow view.
+      this.rider.stand(time)
+      this.target.set(-.042, 1.364, .019)
+      angle = Math.PI - .22 + yaw
+      pitch = .024
+      halfHeight = Math.max(.362, .403 / ratio)
+      this.platform.scale.setScalar(.91)
+      this.shadow.set(.73, .195, .97)
     } else if (view === 'air') {
       s.roll = -.33 + .078 * sway
       s.tweak = .57 + float * .26
@@ -151,7 +161,7 @@ export class GearStudio {
       this.kite.update(s, this.rider, 9)
       this.target.set(.068, 1.269, -.204)
       angle = Math.PI - .016 + yaw
-      pitch = .12
+      pitch = -.046
       halfHeight = Math.max(.847, .687 / ratio)
       this.platform.scale.setScalar(1.06)
       this.shadow.set(.61, .46, .65)
@@ -170,7 +180,10 @@ export class GearStudio {
     } else {
       const height = .48 + .384 * tall
       board.position.set(0, height + .02 * float, 0)
-      board.rotation.set(1.04 + .056 * sway + yaw, .105, .245 + .98 * tall, 'ZYX')
+      board.rotation.set(1.04 + .056 * sway, .105, .245 + .98 * tall, 'ZYX')
+      // Flip across the short axis so the bottom graphic faces the same
+      // way as it does in a front-on shot of an airborne rider.
+      board.rotateZ(yaw)
       this.target.set(0, height, 0)
       angle = -.08
       pitch = .147
@@ -189,6 +202,11 @@ export class GearStudio {
       this.fit(this.rider.tail, .155)
       this.fit(this.rider.barLeft, .044)
       this.fit(this.rider.barRight, .044)
+    } else if (view === 'board') {
+      board.updateMatrixWorld()
+      for (const x of [-.696, .696]) for (const z of [-.175, .175]) {
+        this.fit(this.point.set(x,.06,z).applyMatrix4(board.matrixWorld), .045)
+      }
     } else if (view === 'kite') {
       rig.updateMatrixWorld()
       for (const point of this.outline) this.fit(this.point.copy(point).applyMatrix4(rig.matrixWorld), .12)

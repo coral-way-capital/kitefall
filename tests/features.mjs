@@ -79,9 +79,11 @@ async function scenario(touch) {
       if (strict) errors.push(message)
       console.log(message)
     }
-    if (dest) await p.screenshot({path:join(dest,`${name}-${width}.jpg`),quality:90})
+    // After simulating a full World Tour heat, slower software drivers
+    // may still be presenting frames when the results have already arrived.
+    if (dest) await p.screenshot({path:join(dest,`${name}-${width}.jpg`),quality:90,timeout:30000})
   }
-  const sizeSet = touch ? [[390,844],[320,568],[844,390],[640,360],[768,1024]] :
+  const sizeSet = touch ? [[390,844],[320,568],[400,500],[844,390],[640,360],[768,1024]] :
     [[1320,810],[1024,640],[1280,720],[800,600],[1920,1080]]
   async function gallery(name, strict = false) {
     if (dest || strict) for (const [w,h] of sizeSet) {
@@ -92,15 +94,24 @@ async function scenario(touch) {
   }
   await open()
   await gallery('menu', true)
+  assert.equal(await p.locator('#home [data-do=sponsor]').count(), 0)
+  assert.doesNotMatch(await read('home'), /Coral Way Capital|Yuckite|Instituto Tropical/)
+  await act('kit')
+  await tick()
+  await gallery('studio',true)
   await act('sponsor')
-  await snap('partners')
+  await snap('partners', true)
   assert.match(await read('panel'), /Instituto Tropical.*Yuckite/s)
   assert.equal(await p.locator('#panel a[target="_blank"][rel="noopener noreferrer"]').count(),4)
   assert.match(await p.getAttribute('.partner-cta','href'), /utm_source=kitefall.*#assessment/)
   await act('close')
-  await act('kit')
-  await tick()
-  await gallery('studio',true)
+  assert.equal(await active(),'kit')
+  await click('[data-view=jersey]')
+  await tick(375)
+  await snap('jersey',true)
+  await act('kit-flip')
+  await tick(1600)
+  await snap('jersey-back',true)
   await click('[data-kit=Orchid]')
   await click('[data-view=air]')
   await tick()
@@ -112,6 +123,9 @@ async function scenario(touch) {
   await click('[data-view=board]')
   await tick()
   await snap('board')
+  await act('kit-flip')
+  await tick(1600)
+  await snap('board-back',true)
   await act('kit-apply')
   await open()
   await act('kit')
@@ -119,10 +133,12 @@ async function scenario(touch) {
   await act('close')
   await act('online')
   assert.equal(await read('panel-heading'),'Play online')
+  assert.equal(await p.getAttribute('.net-visit','href'), 'https://kitefall.coralwaycapital.com/?play=play')
   await act('close')
   await act('tour')
   assert.equal(await p.locator('.tour-stop').count(),12)
   await gallery('tour')
+  assert.equal(await p.locator('#panel [data-do=sponsor]').count(),0)
   await act('tour-watch')
   await tick(3200)
   await gallery('lesson')
@@ -149,6 +165,10 @@ async function scenario(touch) {
   await tick(1300)
   assert.equal(paused, await read('timer'))
   await act('resume')
+  await act('camera')
+  await tick(440)
+  assert.match(await read('toast'), /Waterline/)
+  await gallery('waterline',true)
   if (!touch) {
     await p.keyboard.down('Space')
     await tick(835)
@@ -170,6 +190,9 @@ async function scenario(touch) {
     await tick(122000)
     await choose(1320,810)
     await snap('tour-finish')
+    await act('sponsor')
+    assert.equal(await p.locator('.team-credits').count(),1)
+    await act('close')
     assert.match(await read('panel'), /Tour · \d+ pts/)
     assert.equal(await p.locator('.standing').count(),4)
     await act('card')

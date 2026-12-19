@@ -66,13 +66,35 @@ export class Passport {
 
   update(event: Stop, result: Result, bonus: boolean) {
     if (![1,2,3,4].includes(result.place) || !Number.isFinite(result.score) || result.score <= 0 || result.dnf) return
+    this.record(event, { score: result.score, place: result.place, bonus })
+    this.persist()
+  }
+
+  mergeMedals(medals: Record<string, Medal>) {
+    const latest = new Passport()
+    for (const event of series) {
+      const current = latest.history.get(event.id)
+      if (current) this.record(event, current)
+      if (medals[event.id]) this.record(event, medals[event.id])
+    }
+    return this.persist()
+  }
+
+  private record(event: Stop, result: Medal) {
     const was = this.history.get(event.id)
     const best = !was || (event.mode === 'cross' ? result.score < was.score : result.score > was.score)
+    if (was && !best && was.place <= result.place && (was.bonus || !result.bonus)) return
     this.history.set(event.id, {
-      score: best ? result.score : was.score, bonus: bonus || !!was?.bonus,
+      score: best ? result.score : was.score, bonus: result.bonus || !!was?.bonus,
       place: Math.min(was?.place || 4, result.place),
     })
-    try { localStorage.setItem(medalsKey, JSON.stringify(Object.fromEntries(this.history))) } catch { /* Private mode */ }
+  }
+
+  private persist() {
+    try {
+      localStorage.setItem(medalsKey, JSON.stringify(Object.fromEntries(this.history)))
+      return true
+    } catch { return false }
   }
 }
 

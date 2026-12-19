@@ -153,7 +153,7 @@
   .choice .setting-value { padding: 5px; font-size: 12px }
   .choice small { font-size: 10px }
 }
-@media (min-aspect-ratio: 4/5) and (max-height: 620px) {
+@media (aspect-ratio > 4/5) and (max-height: 620px) {
   :root {
     --pad: max(5.5vw, env(safe-area-inset-left));
     --gap: clamp(13px, 3.3vh,22px);

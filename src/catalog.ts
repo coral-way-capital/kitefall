@@ -48,7 +48,7 @@ export const modes = {
 } as const
 export type Mode = keyof typeof modes
 export const modeKeys = Object.keys(modes) as Mode[]
-export const cameras = ['Chase', 'Wide', 'Rail', 'Helmet', 'Lines', 'Wingtip', 'Drone'] as const
+export const cameras = ['Chase', 'Waterline', 'Wide', 'Rail', 'Helmet', 'Lines', 'Wingtip', 'Canopy', 'Drone'] as const
 export type CameraName = typeof cameras[number]
 export const gear = {
   Coral: ['#ff4821', '#ff651b', '#e62415'],

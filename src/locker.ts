@@ -1,11 +1,13 @@
 import { gear, gearKeys, type Gear } from './catalog'
 import { icon } from './icons'
 import { el } from './menu'
+import { kitLink } from './partner'
+import { onInkReady } from './brand/ink'
 import { GearStudio, type StudioView } from './studio'
 import type { World } from './world'
 
 const views: [StudioView, string][] = [
-  ['rider','Rider'], ['air','In flight'], ['kite','Kite'], ['board','Board'],
+  ['rider','Rider'], ['jersey','Jersey'], ['air','Air'], ['kite','Kite'], ['board','Board'],
 ]
 const order = <T>(list: T[], current: T, dir: number) =>
   list[(list.indexOf(current) + dir + list.length) % list.length]
@@ -13,6 +15,7 @@ const order = <T>(list: T[], current: T, dir: number) =>
 export class Locker {
   private scene: GearStudio
   private angle = 0
+  private target = 0
   private elapsed = 0
   private next = 0
   private view: StudioView = 'rider'
@@ -42,8 +45,13 @@ export class Locker {
         <button data-do="kit-apply" class="primary">${icon('check')} <span id="kit-equip"></span></button>
       </div>
     </div>
-    <div class="kit-drag">${icon('loop')} Drag to turn</div>`
+    <div class="kit-drag">
+      <button data-do="kit-flip" title="Rotate 180°" aria-label="Rotate 180°">${icon('loop')} Flip</button>
+      <span>Drag to turn</span>
+      ${kitLink()}
+    </div>`
     this.update()
+    onInkReady(() => { this.next = 0 })
   }
 
   private update() {
@@ -63,9 +71,15 @@ export class Locker {
     if (data.kit) this.chosen = data.kit as Gear
     if (data.view) {
       this.view = data.view as StudioView
-      this.angle = 0
+      this.target = this.angle = 0
     }
     this.update()
+  }
+
+  flip() {
+    this.target += Math.PI
+    if (!this.motion) this.angle = this.target
+    this.next = 0
   }
 
   key(key: string) {
@@ -83,7 +97,7 @@ export class Locker {
   }
   move(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return
-    this.angle += (event.clientX - this.drag.x) * 2 * Math.PI / this.world.canvas.clientWidth
+    this.target = this.angle += (event.clientX - this.drag.x) * 2 * Math.PI / this.world.canvas.clientWidth
     this.drag.x = event.clientX
     this.next = 0
   }
@@ -95,6 +109,10 @@ export class Locker {
     this.next -= dt
     this.elapsed += dt
     if (!force && this.next > 0) return
+    if (this.angle !== this.target) {
+      const gap = this.target - this.angle
+      this.angle = Math.abs(gap) < .002 ? this.target : this.angle + gap * (1 - Math.exp(-10 * dt))
+    }
     this.next = this.motion ? 1/36 : Infinity
     this.world.resize()
     const canvas = this.world.canvas

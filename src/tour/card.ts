@@ -1,5 +1,7 @@
 import { modes, number, spots, type Mode, type Spot } from '../catalog'
 import { gates } from '../cross/layout'
+import { prepareInk, stamp } from '../brand/ink'
+import { gameHost } from '../online/links'
 
 export interface CardData {
   mode: Mode
@@ -124,18 +126,7 @@ function detail(ctx: Ink, data: CardData) {
   ctx.restore()
 }
 
-async function localMarks() {
-  const marks = import.meta.glob<string>(['../brand/instituto-tropical.png', '../brand/yuckite.png'], {
-    eager: true, query: '?inline', import: 'default',
-  })
-  return Promise.all(['instituto-tropical', 'yuckite'].map(async name => {
-    const img = new Image()
-    img.src = marks['../brand/' + name + '.png']
-    try { await img.decode(); return img } catch { return null }
-  }))
-}
-
-function footer(ctx: Ink, marks: (HTMLImageElement | null)[]) {
+function footer(ctx: Ink, progreso: boolean) {
   const y = 1284
   ctx.fillStyle = lime
   ctx.beginPath()
@@ -143,35 +134,16 @@ function footer(ctx: Ink, marks: (HTMLImageElement | null)[]) {
   ctx.lineTo(left + 23, y)
   ctx.lineTo(left, y + 14)
   ctx.fill()
-  text(ctx, 'coralwaycapital.com/kitefall', left + 37, y + 10, paper, body(29, 695), 'left', 425)
+  text(ctx, gameHost, left + 37, y + 10, paper, body(29, 695), 'left', 425)
 
-  const mark = import.meta.glob<string>('../brand/double-echo-mark-dark.svg', {
-    eager: true, query: '?raw', import: 'default',
-  })
-  const xml = new DOMParser().parseFromString(mark['../brand/double-echo-mark-dark.svg'], 'image/svg+xml')
-  const x = marks.length ? 543 : right - 179
-  ctx.save()
-  ctx.translate(x, y - 30)
-  ctx.scale(.93, .93)
-  ctx.strokeStyle = '#f2e9d8'
-  ctx.lineWidth = 5
-  ctx.lineCap = 'square'
-  for (const path of xml.querySelectorAll('path')) ctx.stroke(new Path2D(path.getAttribute('d')!))
-  ctx.fillStyle = '#ff784f'
-  ctx.fillRect(45, 27, 10, 10)
-  text(ctx, 'CORAL WAY', 69, 29, '#f2e9d8', '700 20px Archivo, sans-serif', 'left', 125, .8)
-  text(ctx, 'CAPITAL', 69, 50, '#f2e9d8', '700 16px Archivo, sans-serif', 'left', 125, 2.4)
-  ctx.restore()
-  if (!marks.length) return
-  const [tropical, yuckite] = marks
-  if (tropical) ctx.drawImage(tropical, 745, y - 16, 123, 32)
-  else text(ctx, 'Instituto Tropical', 806, y + 6, paper, body(18), 'center', 124)
+  stamp(ctx, 'cwc', progreso ? 631 : right - 92, y, 182, 48)
+  if (!progreso) return
+  if (!stamp(ctx, 'tropical', 806, y, 123, 32)) text(ctx, 'Instituto Tropical', 806, y + 6, paper, body(18), 'center', 124)
   ctx.fillStyle = '#fffcf3'
   ctx.beginPath()
   ctx.roundRect(890, y - 22, 132, 44, 5)
   ctx.fill()
-  if (yuckite) ctx.drawImage(yuckite, 899, y - 13, 114, 25)
-  else text(ctx, 'Yuckite', 956, y + 7, navy, body(20), 'center')
+  if (!stamp(ctx, 'yuckite', 956, y, 114, 25)) text(ctx, 'Yuckite', 956, y + 7, navy, body(20), 'center')
 }
 
 /** Render the captured frame immediately so the game can resume drawing
@@ -198,8 +170,8 @@ export async function renderCard(photo: HTMLCanvasElement, data: CardData): Prom
   shade.addColorStop(.975, navy)
   ctx.fillStyle = shade
   ctx.fillRect(0, 0, 1080, 1080)
-  const [marks] = await Promise.all([
-    data.spot === 'progreso' ? localMarks() : Promise.resolve([]),
+  await Promise.all([
+    prepareInk(),
     Promise.allSettled([headline(92), body(29), '700 20px Archivo'].map(font => document.fonts.load(font))),
   ])
   masthead(ctx, data)
@@ -207,6 +179,6 @@ export async function renderCard(photo: HTMLCanvasElement, data: CardData): Prom
   detail(ctx, data)
   ctx.fillStyle = '#bed7ef48'
   for (const y of [1062, 1220]) ctx.fillRect(left, y, right - left, 2)
-  footer(ctx, marks)
+  footer(ctx, data.spot === 'progreso')
   return card
 }

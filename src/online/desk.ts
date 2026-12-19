@@ -3,7 +3,7 @@ import type { Gear, Spot } from '../catalog'
 import type { Course } from '../cross'
 import type { Run } from './run'
 import { el, button, panel, toast } from '../menu'
-import { gameAddress, partnerLine } from '../partner'
+import { gameAddress, inviteBase } from './links'
 import type { ClientMessage, CourseChoice, Cup, HeatMode, Leader, OpenRoom, Period, RankedReplay, Result, Room, ServerMessage } from '../../server/protocol'
 import { Heat } from './heat'
 import { Connection, path } from './socket'
@@ -382,7 +382,7 @@ export class Desk {
       const screen = this.cup ? this.tab === 'play' ? cards.choose(this.choice, this.cup, this.user)
         : this.tab === 'join' ? cards.join(this.code, this.user)
         : cards.standings(this.cup, this.choice, this.period, this.entries, !!this.profile && this.canUnshare) : ''
-      panel('Multiplayer', `<div class="net-desk">${cards.header(this.cup, this.tab)}${screen}${partnerLine()}</div>`, true)
+      panel('Multiplayer', `<div class="net-desk">${cards.header(this.cup, this.tab)}${screen}</div>`, true)
       this.updateOpen()
     }
     p.scrollTop = scroll
@@ -414,7 +414,7 @@ export class Desk {
     const details = (r.dnf ? 'Next heat?' : cards.scoreText(room.mode, r.score) + (r.best ? ' · ' + r.best : '')) +
       (room.series ? ' · Triple Crown ' + (room.series.totals[this.me] || 0) + ' pts' +
         (room.series.champions?.includes(this.me) ? ' · Champion' : '') : '')
-    const url = `${path?.href || gameAddress}?play=ranks&mode=${room.mode}&spot=${room.spot}`
+    const url = `${inviteBase(path)}?play=ranks&mode=${room.mode}&spot=${room.spot}`
     if (navigator.share) void navigator.share({title, text: details, url}).catch(() => {})
     else void copyInvite(title + '\n' + details + '\n' + url, 'Result copied')
   }
@@ -449,7 +449,7 @@ export class Desk {
       case 'net-all': this.period = 'all'; break
       case 'net-cup': this.choose(this.cup!); this.period = 'week'; break
       case 'net-copy':
-        if (path && this.room) void copyInvite(path.href + '?room=' + this.room.code, 'Invite link copied')
+        if (path && this.room) void copyInvite(inviteBase(path) + '?room=' + this.room.code, 'Invite link copied')
         return
       case 'net-rematch': this.socket.send({ type: 'rematch' }); return
       case 'net-start': this.socket.send({ type: 'start' }); return

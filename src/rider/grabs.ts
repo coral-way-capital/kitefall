@@ -25,8 +25,10 @@ export const grabs = {
     angles: [1.13, .44, -.19], chest: [-.36, -.14, .25], knee: [.68, 1.06, -.53],
   },
   mute: {
-    hand: 1, rail: [.066, .015, -.204], deck: [.064, -.235, -.395],
-    angles: [1.17, -.48, .47], chest: [-.34, .2, -.28], knee: [.79, 1.15, -.65],
+    // Push the toe edge forward and reach inside the lead knee. Even a
+    // fully tweaked grab keeps the shin on the deck side of the rail.
+    hand: 1, rail: [.066, .015, -.204], deck: [.165, -.20, -.538],
+    angles: [1.03, .02, .11], chest: [-.65, -.50, .14], knee: [.89, 1.4, .18],
   },
   melon: {
     hand: 1, rail: [.116, .015, .202], deck: [.13, -.245, -.33],

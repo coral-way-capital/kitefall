@@ -3,7 +3,7 @@ import type { CameraName } from './catalog'
 import type { RideState } from './sim'
 import type { Rider } from './rider'
 import type { Ocean } from './ocean'
-import { kiteAxes, lineLength } from './kite'
+import { canopyRim, kiteAxes, lineLength } from './kite'
 
 const { damp, clamp, smoothstep } = THREE.MathUtils
 
@@ -89,6 +89,16 @@ export class FollowCamera {
       tilt += 0.21 * follow * air + 0.12 * low
       shift += (2.6 + 0.55 * portrait) * s.kx * follow
       yaw += (0.3 * s.kx - 0.15 * s.tack) * follow
+    } else if (camera === 'Waterline') {
+      // A water photographer planing alongside the tail. Stay low over
+      // the wake and let the board rise above the lens as the edge releases.
+      const carve = motion ? .13 * s.steer + .083 * Math.sin(t * .84) : 0
+      yaw = forward * (racing ? 1.27 : .46 + .22 * s.charge - .65 * air) - groundYaw * .54 + carve
+      distance = 2.37 + .38 * portrait + .7 * air + .63 * Number(racing)
+      rise = .41 - .69 * air - .082 * s.charge
+      fov = 48 + 7 * portrait + 2.6 * s.charge
+      shift = forward * (.23 - .19 * air) * (1 - .63 * portrait)
+      tilt = 0
     } else if (camera === 'Wide') {
       yaw = forward * 0.42
       distance = 19.5 + 12.5 * portrait + 1.5 * air
@@ -115,6 +125,9 @@ export class FollowCamera {
     } else if (camera === 'Wingtip') {
       fov = 48 + portrait * 19
       distance = 14
+    } else if (camera === 'Canopy') {
+      fov = 49 + 23 * portrait
+      distance = 21
     } else if (camera === 'Drone') {
       // A moving, slightly offset crane keeps the riders ahead in frame
       // and shows the gates and wake when the pack is abreast.
@@ -157,7 +170,32 @@ export class FollowCamera {
     const helmet = camera === 'Helmet' && !this.orbit
     rider.setHelmet(helmet)
     lens.up.set(0, 1, 0)
-    if (camera === 'Wingtip' && !this.orbit) {
+    const canopy = camera === 'Canopy' && !this.orbit
+    if (canopy) {
+      // Follow from outside the arc of the lines. Transport the camera
+      // axes independently of the full turns of the kite, so the rider
+      // stays below the wing even at the bottom of a double loop.
+      const bank = motion ? .54 * Math.sin(s.kiteBank) : 0
+      kiteAxes(s, this.look, this.right, this.point, bank)
+      const scale = Math.sqrt(size / 9)
+      this.sail.copy(rider.harness).addScaledVector(this.look, lineLength(size))
+      const orbit = motion ? Math.sin(t * .68) * 1.18 : 0
+      const reach = motion ? .78 * Math.cos(.61 * t) : 0
+      lens.position.copy(this.sail).addScaledVector(this.look, (7.74 + reach) * scale)
+        .addScaledVector(this.right, orbit).addScaledVector(this.point, (5.26 + .31 * portrait) * scale)
+      lens.position.y = Math.max(lens.position.y, ocean.height(lens.position.x, lens.position.z, t) + .51)
+      lens.up.lerp(this.point.negate(), .70).normalize()
+      this.target.subVectors(this.sail, lens.position).normalize()
+      this.point.subVectors(rider.harness, lens.position).normalize()
+      this.target.lerp(this.point, .431).normalize().add(lens.position)
+    } else if (camera === 'Waterline' && !this.orbit) {
+      const radius = this.range
+      this.target.copy(rider.harness).multiplyScalar(.53)
+        .addScaledVector(rider.board, .255).addScaledVector(rider.head, .215)
+      lens.position.copy(this.target).addScaledVector(this.look, -radius)
+      lens.position.y = s.y + this.rise + water * (1 - air)
+      this.target.addScaledVector(this.right, this.offset)
+    } else if (camera === 'Wingtip' && !this.orbit) {
       // Offset the lens from the wingtip by the radius of the inflated
       // frame. Stay on the same wing when the rider switches tack.
       if (fresh) this.wingSide = s.tack
@@ -224,7 +262,22 @@ export class FollowCamera {
     lens.rotateZ(this.roll)
     lens.updateMatrixWorld()
     lens.zoom = 1
-    if (wide) {
+    if (canopy) {
+      const scale = Math.sqrt(size / 9)
+      const extent = (center: THREE.Vector3, r: number) => {
+        const p = this.focus.copy(center).applyMatrix4(lens.matrixWorldInverse)
+        return Math.max((Math.abs(p.x) + r) / lens.aspect, Math.abs(p.y) + r) / Math.max(.1, -p.z - r * .3)
+      }
+      let edge = rider.silhouette(extent)
+      kiteAxes(s, this.look, this.right, this.point)
+      for (const rim of canopyRim) {
+        this.target.copy(this.sail).addScaledVector(this.right, rim.x * scale)
+          .addScaledVector(this.point, rim.y * scale).addScaledVector(this.look, rim.z * scale)
+        edge = Math.max(edge, extent(this.target, .18 * scale))
+      }
+      const zoom = Math.min(1, .913 * Math.tan(lens.fov * Math.PI / 360) / edge)
+      lens.zoom = this.wideZoom = Math.min(zoom, damp(this.wideZoom, zoom, 4.5, dt))
+    } else if (wide) {
       // Protect both ends of the lines even on a narrow phone, including
       // the wingtips and board. Zoom out immediately and ease back in.
       const extent = (subject: THREE.Vector3, radius: number) => {
@@ -234,14 +287,14 @@ export class FollowCamera {
       const edge = Math.max(extent(rider.harness, 1.6) / 0.72, extent(this.sail, 3.7) / 0.92)
       const zoom = Math.min(1, Math.tan(lens.fov * Math.PI / 360) / edge)
       lens.zoom = this.wideZoom = Math.min(zoom, damp(this.wideZoom, zoom, 4, dt))
-    } else if (!this.orbit && !racing && (camera === 'Rail' || camera === 'Chase' || camera === 'Lines')) {
-      // Protect the full length of a tossed deck, especially when it swings
-      // toward the lens on portrait screens. Ease back only after the catch.
-      const extent = (part: THREE.Vector3, margin: number) => {
+    } else if (!this.orbit && (camera === 'Waterline' || !racing &&
+      (camera === 'Rail' || camera === 'Chase' || camera === 'Lines'))) {
+      // Allow for perspective when a released hand or foot moves toward
+      // the lens. Ease back in only after the rider has made the catch.
+      const edge = rider.silhouette((part, margin) => {
         const p = this.point.copy(part).applyMatrix4(lens.matrixWorldInverse)
-        return Math.max((Math.abs(p.x) + margin) / lens.aspect, Math.abs(p.y) + margin) / Math.max(.1, -p.z)
-      }
-      const edge = Math.max(extent(rider.head, .17), extent(rider.tip, .16), extent(rider.tail, .16))
+        return Math.max((Math.abs(p.x) + margin) / lens.aspect, Math.abs(p.y) + margin) / Math.max(.1, -p.z - margin * .33)
+      })
       const zoom = Math.min(1, .936 * Math.tan(lens.fov * Math.PI / 360) / edge)
       lens.zoom = this.actionZoom = Math.min(zoom, damp(this.actionZoom, zoom, 3.4, dt))
     }

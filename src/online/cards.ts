@@ -3,7 +3,7 @@ import { gear, gearKeys, modes, number, spotKeys, spots } from '../catalog'
 import type { Gear } from '../catalog'
 import { icon } from '../icons'
 import { button } from '../menu'
-import { localSponsors, partnerLine } from '../partner'
+import { kitLink } from '../partner'
 
 export const heatModes: HeatMode[] = ['big', 'style', 'cross']
 export type Tab = 'play' | 'join' | 'ranks'
@@ -241,5 +241,5 @@ export function results(room: Room, rows: Result[], me: string, canReplay: boole
       ${self?.place ? button('card','Ride card','camera','text-btn') : ''}
       ${button('net-share','Share result','share','text-btn')}
       ${button('net-to-ranks','Rankings','rank','text-btn')}
-    </div>${room.spot === 'progreso' ? localSponsors() : partnerLine()}`
+    </div>${kitLink()}`
 }

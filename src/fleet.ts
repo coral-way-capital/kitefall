@@ -171,7 +171,7 @@ class Rival {
     this.group.name = 'Competitor'
   }
 
-  update(player: RemoteRider, camera: THREE.PerspectiveCamera, low: boolean, placed: Rival[]) {
+  update(player: RemoteRider, camera: THREE.PerspectiveCamera, low: boolean, placed: Rival[], subject: THREE.Box2) {
     if (this.id && this.id !== player.id) this.rider = new Rider(null)
     this.id = player.id
     this.group.visible = true
@@ -190,15 +190,31 @@ class Rival {
     const s = player.state
     const float = this.ocean.height(s.x, s.z, s.time) * (1 - smoothstep(s.y, 0, 2.5))
     this.rider.update(s, float)
-    this.rider.writeMatrices(this.skin.matrices)
     this.kite.update(s, this.rider, player.size)
     const distance = camera.position.distanceTo(this.rider.harness)
+    // A competitor can cross the floating lens even when the two boards
+    // are several metres apart. Keep their distant wing and the simulation
+    // running, but do not fill the frame with the underside of their deck.
+    const show = distance > 3 || !this.atLens(camera.position)
+    this.skin.mesh.visible = this.kite.lines.visible = show
+    if (!show) {
+      this.wake.mesh.visible = this.label.visible = false
+      return
+    }
+    this.rider.writeMatrices(this.skin.matrices)
     this.wake.update(s, this.ocean, low, distance)
-    this.placeLabel(camera, distance, placed)
+    this.placeLabel(camera, distance, placed, subject)
+  }
+
+  private atLens(eye: THREE.Vector3) {
+    const { harness, head, board, tip, tail } = this.rider
+    return eye.distanceToSquared(harness) < 1.15 ** 2 || eye.distanceToSquared(head) < .86 ** 2 ||
+      eye.distanceToSquared(board) < .96 ** 2 || eye.distanceToSquared(tip) < .7 ** 2 ||
+      eye.distanceToSquared(tail) < .7 ** 2
   }
 
   /** Project each tag into the camera plane, then stack overlapping tags. */
-  private placeLabel(camera: THREE.PerspectiveCamera, distance: number, placed: Rival[]) {
+  private placeLabel(camera: THREE.PerspectiveCamera, distance: number, placed: Rival[], subject: THREE.Box2) {
     const plate = this.label
     plate.visible = false
     if (distance < 1 || distance > 215) return
@@ -213,8 +229,15 @@ class Rival {
     const w = this.halfWidth = Math.min(h * this.aspect / camera.aspect, .32)
     if (Math.abs(point.x) > 1 - w || point.y < -.94) return
     point.y += h
-    for (let iteration = 0; iteration <= placed.length; iteration++) {
+    for (let iteration = 0; iteration <= placed.length + 1; iteration++) {
       const y = point.y
+      // These sprites normally draw through other objects. Let them ride
+      // just above the local athlete, or disappear if no space remains.
+      if (point.x + w >= subject.min.x && point.x - w <= subject.max.x &&
+          point.y + h >= subject.min.y && point.y - h <= subject.max.y) {
+        if (subject.max.y - point.y > .16) return
+        point.y = subject.max.y + h + .012
+      }
       for (const other of placed) {
         if (Math.abs(point.x - other.screen.x) < w + other.halfWidth + .012 &&
           Math.abs(point.y - other.screen.y) < h + other.halfHeight + .006) {
@@ -241,10 +264,12 @@ export class Fleet {
   private readonly frustum = new THREE.Frustum()
   private readonly product = new THREE.Matrix4()
   private readonly bounds = new THREE.Sphere(new THREE.Vector3(), 28)
+  private readonly subject = new THREE.Box2()
+  private readonly point = new THREE.Vector3()
   private shape?: THREE.BufferGeometry
   private sails?: RaceSails
 
-  constructor(scene: THREE.Scene, private readonly ocean: Ocean) {
+  constructor(scene: THREE.Scene, private readonly ocean: Ocean, private readonly rider?: Rider) {
     this.group.visible = false
     this.group.name = 'Online fleet'
     scene.add(this.group)
@@ -257,9 +282,28 @@ export class Fleet {
     this.placed.length = 0
   }
 
+  private reserve(camera: THREE.PerspectiveCamera, center: THREE.Vector3, radius: number) {
+    const point = this.point.copy(center).applyMatrix4(camera.matrixWorldInverse)
+    if (point.z > -.35) return
+    const dy = radius * camera.projectionMatrix.elements[5] / -point.z
+    const dx = dy / camera.aspect
+    point.applyMatrix4(camera.projectionMatrix)
+    const { min, max } = this.subject
+    min.x = Math.min(min.x, point.x - dx)
+    max.x = Math.max(max.x, point.x + dx)
+    min.y = Math.min(min.y, point.y - dy)
+    max.y = Math.max(max.y, point.y + dy)
+  }
+
   update(riders: readonly RemoteRider[], local: RideState, camera: THREE.PerspectiveCamera, low: boolean) {
     this.clear()
     if (!riders.length) return
+    this.subject.makeEmpty()
+    // The first-person lens sits at the helmet, with no visible head.
+    if (this.rider && camera.position.distanceToSquared(this.rider.head) > .8 ** 2) {
+      this.reserve(camera, this.rider.head, .19)
+      this.reserve(camera, this.rider.harness, .26)
+    }
     this.frustum.setFromProjectionMatrix(this.product.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     for (const player of riders) {
       const s = player.state
@@ -276,7 +320,7 @@ export class Fleet {
         this.slots.push(slot)
       }
       this.group.visible = true
-      slot.update(player, camera, low, this.placed)
+      slot.update(player, camera, low, this.placed, this.subject)
     }
   }
 }

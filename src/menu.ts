@@ -180,7 +180,8 @@ export function recordsPanel(r: Records, total: number) {
     ${log('Best trick', '<span id="record-name"></span>')}
     ${scores}
     ${log('Tricks landed', r.learned.length + ' / ' + total)}
-    <div class="panel-bottom">${button('book', 'Trick book', 'book', 'primary')}${button('ranks', 'Leaderboards', 'rank')}</div>`)
+    <div class="panel-bottom">${button('book', 'Trick book', 'book', 'primary')}${button('ranks', 'Leaderboards', 'rank')}</div>
+    ${button('progress', 'Transfer progress', 'download', 'text-btn transfer-btn')}`)
   label('record-name', r.mostPoints ? r.bestMove + ' · ' + number.format(r.mostPoints) : '—')
 }
 

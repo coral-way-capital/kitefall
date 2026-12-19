@@ -31,6 +31,7 @@ const paths: Record<string, string> = {
   pause: 'M6 4h3.5v16H6z M14.5 4H18v16h-3.5z',
   replay: 'M3 11a9 9 0 119 10c-4.3 0-8-2.3-9-6 M3 5v6h6 M10 9l5 3-5 3Z',
   camera: 'M2 7h5l1.5-3h7L17 7h5v13H2Z M16 13a4 4 0 11-8 0 4 4 0 018 0Z',
+  upload: 'M12 16V3 M6 9l6-6 6 6 M3 15v5h18v-5',
   download: 'M12 3v12 M6 10l6 6 6-6 M3 15v5h18v-5',
   video: 'M2 6h13v12H2Z M15 10l7-4v12l-7-4',
   clock: 'M20 13a8 8 0 11-16 0 8 8 0 0116 0Z M10 2h4 M12 13l3-3 M18 7l2-2',

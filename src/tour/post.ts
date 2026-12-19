@@ -30,7 +30,7 @@ export class Postcard {
   private generation = 0
   private file?: File
   private angle = 0
-  private angles: CameraName[] = ['Rail','Chase','Drone']
+  private angles: CameraName[] = ['Rail','Waterline','Chase','Canopy','Drone']
 
   clear() {
     this.file = undefined

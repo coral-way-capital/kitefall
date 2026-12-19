@@ -12,7 +12,8 @@ export function videoType() {
 
 export function download(blob: Blob, name: string) {
   const link = document.createElement('a')
-  const suffix = blob.type.includes('png') ? 'png' : blob.type.includes('mp4') ? 'mp4' : 'webm'
+  const suffix = blob.type.includes('json') ? 'json' : blob.type.includes('png') ? 'png' :
+    blob.type.includes('mp4') ? 'mp4' : 'webm'
   link.download = 'Kitefall-' + name.replace(/[^a-z0-9]+/gi, '-') + '.' + suffix
   link.href = URL.createObjectURL(blob)
   link.click()

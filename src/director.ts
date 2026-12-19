@@ -72,7 +72,8 @@ function compose(clip: Clip): Edit {
       ramp(dive - 1, .06, .35) * .67, ramp(inverted - 1, .03, .38) * .44)
   }
   const hero = pass.present ? pass : board.present ? board : body.present ? body : apex
-  const cuts: { start: number; camera: CameraName }[] = [{ start: 0, camera: 'Chase' }]
+  const opener = loop.present && apex.strength > 12 ? 'Canopy' : 'Waterline'
+  const cuts: { start: number; camera: CameraName }[] = [{ start: 0, camera: opener }]
   function cut(frame: number, camera: CameraName) {
     const previous = cuts[cuts.length - 1]
     const start = Math.max(0, Math.round(frame))

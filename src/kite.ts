@@ -4,6 +4,7 @@ import type { Rider } from './rider'
 import type { RideState } from './sim'
 import { gear } from './catalog'
 import type { Gear } from './catalog'
+import { canopyPrint } from './kitePattern'
 
 export function lineLength(size: number) {
   return 21 + (size - 9) * .42
@@ -11,9 +12,9 @@ export function lineLength(size: number) {
 
 /** Transport the wing across the wind window without a pole at twelve.
  * The camera, canopy and remote racers all use this same moving frame. */
-export function kiteAxes(s: RideState, axis: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3) {
+export function kiteAxes(s: RideState, axis: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3,
+  bank = s.kiteBank + .025 * Math.sin(3.8 * s.time)) {
   axis.set(s.kx, s.ky, s.kz).normalize()
-  const bank = s.kiteBank + .025 * Math.sin(3.8 * s.time)
   const c = Math.cos(bank), d = Math.sin(bank)
   const dot = c * axis.x + d * axis.y
   const offset = dot / Math.max(.001, 1 - axis.z)
@@ -23,11 +24,11 @@ export function kiteAxes(s: RideState, axis: THREE.Vector3, x: THREE.Vector3, y:
 
 // u travels from wingtip to wingtip. v travels from the inflated nose
 // to the scalloped trailing edge. The local +Z axis points along the lines.
-function surface(u: number, v: number) {
+function surface(u: number, v: number, inset = 0) {
   const theta = 1.47 * u
   const chord = 1.9 - 0.98 * Math.abs(u) ** 2.8
   const rib = Math.sin(u * Math.PI * 10)
-  const radius = 2.9 + (0.126 + 0.028 * rib ** 2) * Math.sin(v * Math.PI)
+  const radius = 2.9 - inset + (0.126 + 0.028 * rib ** 2) * Math.sin(v * Math.PI)
   const sweep = 0.85 * Math.abs(u) ** 2.4
   return new THREE.Vector3(
     radius * Math.sin(theta),
@@ -35,6 +36,11 @@ function surface(u: number, v: number) {
     radius * Math.cos(theta) - 2.9,
   )
 }
+
+// Bounding both edges of the curved wing is much tighter than enclosing
+// it in a sphere, particularly for a narrow portrait camera.
+export const canopyRim = Array.from({ length: 34 }, (_, i) =>
+  surface(Math.floor(i / 2) / 8 - 1, i % 2))
 
 export function canopyGeometry(columns = 64, rows = 12) {
   const position: number[] = []
@@ -65,92 +71,9 @@ export function canopyGeometry(columns = 64, rows = 12) {
   return fabric
 }
 
-function canopyPrint(style: Gear, scale = 1) {
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  canvas.width = 1536 * scale
-  canvas.height = 384 * scale
-  const ctx = canvas.getContext('2d')!
-  ctx.scale(scale, scale)
-  const ink = '#101a24'
-  const white = '#fff9df'
-  const [primary, light, shadow] = gear[style]
-  const base = ctx.createLinearGradient(0, 0, 0, 384)
-  base.addColorStop(0, light)
-  base.addColorStop(0.5, primary)
-  base.addColorStop(1, shadow)
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, 1536, 384)
-  const shape = (points: number[], fill: string) => {
-    ctx.beginPath()
-    ctx.moveTo(points[0], points[1])
-    for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1])
-    ctx.fillStyle = fill
-    ctx.fill()
-  }
-  for (const sign of [1, -1]) {
-    ctx.save()
-    if (sign < 0) {
-      ctx.translate(1536, 0)
-      ctx.scale(-1, 1)
-    }
-    shape([0, 0, 184, 0, 365, 310, 247, 236, 351, 384, 0, 384], ink)
-    shape([0, 165, 105, 275, 68, 112, 225, 372, 0, 355], primary)
-    shape([221, 0, 296, 0, 483, 298, 382, 226, 509, 384, 387, 384], white)
-    shape([331, 0, 386, 0, 462, 123], ink)
-    shape([37, 0, 72, 0, 200, 206, 188, 123, 270, 260], '#d9fb37')
-    ctx.restore()
-  }
-  ctx.fillStyle = ink
-  ctx.fillRect(0, 0, 1536, 16)
-  ctx.fillRect(0, 367, 1536, 17)
-  ctx.save()
-  ctx.translate(776, 194)
-  ctx.transform(1, 0, -0.19, 1, 0, 0)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillStyle = white
-  ctx.font = '152px Anton, sans-serif'
-  ctx.fillText('KITEFALL', 0, 0, 536)
-  ctx.restore()
-  for (let i = 1; i < 20; i++) {
-    ctx.fillStyle = 'rgba(60, 17, 18, 0.24)'
-    ctx.fillRect(i * 76.8, 0, 3, 384)
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'
-    ctx.fillRect(i * 76.8 + 3, 0, 2, 384)
-  }
-  // Ripstop weave, reinforced panels and contrasting port/starboard patches.
-  ctx.fillStyle = 'rgba(255,244,218,.062)'
-  for (let i = 0; i < 1536; i += 8) ctx.fillRect(i, 0, .72, 384)
-  for (let i = 0; i < 384; i += 8) ctx.fillRect(0, i, 1536, .72)
-  for (let i = 0; i < 20; i++) {
-    const x = i * 76.8
-    shape([x, 366, x + 38.4, 331, x + 76.8, 366], 'rgba(15,22,34,.17)')
-  }
-  ctx.lineWidth = 1.4
-  ctx.strokeStyle = 'rgba(254,252,239,.49)'
-  ctx.setLineDash([4, 2])
-  ctx.strokeRect(6, 10, 1524, 363)
-  ctx.font = 'bold 13px sans-serif'
-  for (const side of [-1, 1]) {
-    const x = side < 0 ? 8 : 1494
-    ctx.fillStyle = side < 0 ? '#f83823' : '#dcf739'
-    ctx.fillRect(x, 26, 34, 104)
-    ctx.fillStyle = white
-    ctx.save()
-    ctx.translate(x + 21, 147)
-    ctx.rotate(Math.PI / 2)
-    ctx.fillText('KF  /  FREESTYLE', 0, 0)
-    ctx.restore()
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
-}
-
 function inflatedFrame(compact = false) {
   const parts: THREE.BufferGeometry[] = []
+  const strutTaper = (t: number) => 1.2 - .83 * t
   function tube(points: THREE.Vector3[], stations: number, radius: number, sides: number, nose: boolean) {
     const path = new THREE.CatmullRomCurve3(points)
     const tube = new THREE.TubeGeometry(path, stations, radius, sides, false)
@@ -165,7 +88,7 @@ function inflatedFrame(compact = false) {
       const t = i / stations
       const end = Math.abs(t - .5) * 2
       // Inflated tubes narrow at the wingtips and toward the trailing edge.
-      const taper = nose ? 1.1 - .54 * end ** 2.5 : 1.2 - .83 * t
+      const taper = nose ? 1.1 - .54 * end ** 2.5 : strutTaper(t)
       const join = nose ? Math.abs(Math.round(t * 6) - t * 6) < .08 : i < 2 || i === stations - 1
       const band = !compact && nose && (i === 6 || i === stations - 6)
       const color = band ? stitch : join ? webbing : dark
@@ -185,13 +108,15 @@ function inflatedFrame(compact = false) {
   tube(nose, compact ? 28 : 96, .105, compact ? 5 : 11, true)
   for (const u of [-1, -0.66, -0.33, 0, 0.33, 0.66, 1]) {
     const path: THREE.Vector3[] = []
+    const radius = u === 0 ? .06 : .04
     for (let j = 0; j <= 12; j++) {
-      const p = surface(u, j / 12)
-      p.x *= 0.984
-      p.z -= 0.041 * Math.cos(1.47 * u)
-      path.push(p)
+      const v = j / 12
+      // Follow the tapered radius underneath the cloth. A fixed inset lets
+      // the inflated nose of the strut pierce the print on the outer face.
+      const inset = radius * strutTaper(v) * 1.05 + (compact ? .01 : .006)
+      path.push(surface(u, v, inset))
     }
-    tube(path, compact ? 4 : 12, u === 0 ? .06 : .04, compact ? 4 : 7, false)
+    tube(path, compact ? 4 : 12, radius, compact ? 4 : 7, false)
   }
   return mergeGeometries(parts)
 }
@@ -233,6 +158,17 @@ export class Kite {
     this.fabric.map = shared ? shared.texture(this.style) : canopyPrint(this.style)
     const sail = this.canopy = new THREE.Mesh(shared?.sail ?? canopyGeometry(), this.fabric)
     this.fabric.onBeforeCompile = shader => {
+      // Riders see the back face. Reverse the ink on the other side,
+      // keeping the outer port and starboard patches on their actual tips.
+      // Use continuous gradients across that boundary for clean mip levels.
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', /* glsl */ `
+        #ifdef USE_MAP
+          float face = gl_FrontFacing && abs(vMapUv.x - .5) < .46 ? -1. : 1.;
+          vec2 direction = vec2(face, 1.);
+          vec2 imprint = (vMapUv - .5) * direction + .5;
+          diffuseColor *= textureGrad(map, imprint, dFdx(vMapUv) * direction, dFdy(vMapUv) * direction);
+        #endif
+      `)
       shader.uniforms.uSailTime = this.clock
       shader.uniforms.uLuff = this.flutter
       shader.vertexShader = 'uniform float uSailTime, uLuff;\n' + shader.vertexShader.replace(
@@ -249,6 +185,8 @@ export class Kite {
     if (!this.fabric.map) this.fabric.color.set(gear[this.style][0])
     const ribs = new THREE.Mesh(shared?.frame ?? inflatedFrame(), new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: 0.52, metalness: 0.08,
+      // Keep grazing multisample edges of the tubes behind the ripstop.
+      polygonOffset: true, polygonOffsetFactor: 1,
     }))
     const bridlePoints: THREE.Vector3[] = []
     for (const [i, direction] of [-1, 1].entries()) {
@@ -281,9 +219,11 @@ export class Kite {
   setStyle(style: Gear) {
     if (style === this.style) return
     this.style = style
-    if (!this.shared) this.fabric.map?.dispose()
+    const previous = this.fabric.map
+    if (!this.shared) previous?.dispose()
     this.fabric.map = this.shared ? this.shared.texture(style) : canopyPrint(style)
-    if (!this.fabric.map) this.fabric.color.set(gear[style][0])
+    this.fabric.color.set(this.fabric.map ? 0xffffff : gear[style][0])
+    if (!!previous !== !!this.fabric.map) this.fabric.needsUpdate = true
   }
 
   private line(index: number, from: THREE.Vector3, to: THREE.Vector3, slack: number) {

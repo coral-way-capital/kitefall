@@ -1,88 +1,28 @@
 import * as THREE from 'three'
-import { Form, accent, black, lime, panel, shade, skin, suit, white, type Point } from './forms'
+import { Form, black, lime, panel, skin, suit, white, type Point } from './forms'
+import { shirt } from './shirt'
 
 export function buildTorso(compact = false) {
   const suitTop = new Form()
-  const profile: Parameters<Form['loft']>[0] = [
+  const finish = shirt(suitTop, compact)
+  suitTop.loft([
     [-.102, .03, .03], [-.08, .126, .082], [-.03, .165, .117, .015],
     [.04, .164, .114, .014], [.125, .151, .103], [.20, .15, .103],
-    [.222, .153, .106], [.226, .155, .107], [.26, .166, .115],
-    [.31, .184, .123], [.37, .20, .131, -.008], [.42, .216, .129, -.01],
-    [.47, .226, .108], [.495, .202, .093], [.526, .125, .081, -.005],
-    [.54, .08, .068, -.01], [.542, .001, .001],
-  ]
-  suitTop.loft(profile, (x, y, z) => {
-    if (y < .225) return suit
-    if (Math.abs(x) > .158 && y < .425) return shade
-    return z < -.06 && y < .34 ? shade : accent
-  }, compact ? 18 : 32)
+  ], suit, compact ? 20 : 40)
 
-  // Conform both slashes of the print to the chest and shoulder blades.
-  for (const side of [-1, 1]) {
-    function print(color: number, coords: [number, number][]) {
-      const outline = coords.map(([x, y]) => new THREE.Vector2(x, y))
-      const points: number[] = []
-      const indices: number[] = []
-      const divisions = compact ? 4 : 7
-      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(outline, [])) {
-        for (let i = 0; i <= divisions; i++) {
-          for (let j = 0; i + j <= divisions; j++) {
-            const start = points.length / 3
-            const next = start + divisions - i + 1
-            const p = outline[a].clone().multiplyScalar(1 - (i + j) / divisions)
-              .addScaledVector(outline[b], i / divisions).addScaledVector(outline[c], j / divisions)
-            const r = profile.findIndex(row => row[0] > p.y)
-            const from = profile[r - 1]
-            const to = profile[r]
-            const blend = (p.y - from[0]) / (to[0] - from[0])
-            const width = THREE.MathUtils.lerp(from[1], to[1], blend)
-            const depth = THREE.MathUtils.lerp(from[2], to[2], blend)
-            const center = THREE.MathUtils.lerp(from[3] || 0, to[3] || 0, blend)
-            points.push(side * p.x, p.y, center + side * (.0027 + depth * Math.sqrt(1 - (p.x / width) ** 2)))
-            if (i + j < divisions) indices.push(start, next, start + 1)
-            if (i + j + 1 < divisions) indices.push(start + 1, next, next + 1)
-          }
-        }
-      }
-      const decal = new THREE.BufferGeometry()
-      decal.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))
-      decal.setIndex(indices)
-      decal.computeVertexNormals()
-      suitTop.add(decal, color)
-    }
-    print(black, [[-.142, .351], [.029, .43], [-.022, .374], [.006, .387],
-      [-.11, .275], [-.061, .372]])
-    print(white, [[-.036, .368], [.148, .467], [.046, .364], [.068, .377],
-      [-.061, .257], [.004, .382]])
-  }
-
-  if (!compact) for (const side of [-1, 1]) {
-    suitTop.pipe([
-      [side * .080, .519, .061], [side * .151, .47, .081],
-      [side * .128, .363, .092], [side * .112, .297, .085], [side * .112, .229, .069],
-    ], .003, shade, 5)
-    suitTop.pipe([
-      [side * .072, .518, -.076], [side * .148, .461, -.091],
-      [side * .11, .37, -.118], [side * .10, .238, -.083],
-    ], .0035, shade, 5)
-  }
-
-  // Neoprene neck gasket, neck, compression wrinkles above the spreader bar.
+  // Neoprene collar and neck.
   suitTop.loft([
     [.498, .076, .066], [.53, .070, .063], [.571, .064, .06, -.011],
     [.627, .063, .055, -.025],
   ], skin)
   suitTop.loft([
-    [.515, .092, .087], [.54, .081, .076, -.006], [.552, .071, .066, -.008],
+    [.515, .079, .070, -.005], [.54, .081, .076, -.006], [.552, .071, .066, -.008],
     [.553, .066, .060, -.008],
   ], black)
   if (compact) {
     suitTop.loft([[.01, .156, .12], [.06, .185, .14], [.17, .182, .14], [.21, .152, .117]], black, 16)
     suitTop.pipe([[-.16, .14, .07], [0, .067, .15], [.16, .14, .07]], .01, lime, 4)
-    return suitTop.mesh('Kitefall / race jersey')
-  }
-  for (const y of [.235, .25, .258]) {
-    suitTop.pipe([[-.12, y, .064], [-.049, y - .009, .106], [.012, y, .108]], .004, shade, 5)
+    return finish('Kitefall / race jersey')
   }
 
   // Wide contoured hardshell harness, webbing, metal latch and safety hook.
@@ -107,7 +47,7 @@ export function buildTorso(compact = false) {
   suitTop.pipe([[0, .113, -.153], [0, .102, -.19], [0, .078, -.187]], .011, 0xb4c4c8)
   suitTop.block([0, .117, .15], [.058, .057, .016], black)
   suitTop.block([0, .118, .16], [.025, .008, .003], white)
-  return suitTop.mesh('Kitefall / jersey + shell harness')
+  return finish('Kitefall / jersey + shell harness')
 }
 
 /** Curved, polarized lenses with a reflected waterline that turns with the

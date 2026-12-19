@@ -1,6 +1,6 @@
 # Kitefall
 
-[**Play in your browser**](https://coralwaycapital.com/kitefall/) · [Download the offline game](https://github.com/coral-way-capital/kitefall/releases/latest/download/Kitefall.html) · [Watch 35 seconds of gameplay](https://github.com/coral-way-capital/kitefall/releases/latest/download/Kitefall.mp4) · [Trick handbook](TRICKS.md)
+[**Play in your browser**](https://kitefall.coralwaycapital.com/) · [Download the offline game](https://github.com/coral-way-capital/kitefall/releases/latest/download/Kitefall.html) · [Watch 35 seconds of gameplay](https://github.com/coral-way-capital/kitefall/releases/latest/download/Kitefall.mp4) · [Trick handbook](TRICKS.md)
 
 ![Kitefall, a 3D kiteboarding game with 114 tricks, a World Tour and multiplayer](public/poster.webp)
 
@@ -16,22 +16,28 @@ Open **Trick book** with **K**. Search all 114 lessons, save favorites, filter o
 
 See the [move-by-move input sequences](TRICKS.md) for grabs, spins, one-foot tricks, board flips, contraloops, S-loops, megaloops, powered passes and combinations. These timings are designed for a sports game.
 
+![A double megaloop over Big Bay, seen from the water](docs/megaloop.webp)
+
 ## Play with friends
 
-1. Open [Multiplayer](https://coralwaycapital.com/kitefall/?play=play) and pick a nickname, discipline, spot and kit. Up to six riders share the water.
+1. Open [Multiplayer](https://kitefall.coralwaycapital.com/?play=play) and pick a nickname, discipline, spot and kit. Up to six riders share the water.
 2. Use **Quick match** for a public lobby. Choose **Private heat** for a single event, or **Triple Crown** for all three disciplines at one spot. Send friends the invite link or six-character code.
 3. The host starts the heat. You can start solo for a ranked attempt. The online clock runs while menus are open. After finishing Kitecross, watch other riders with **N**.
 4. In Triple Crown, everyone votes to advance. The first six places earn 10, 7, 5, 3, 2 and 1 points. Ties share a place. A DNF or zero score earns nothing. The highest three-event total wins.
 
 ![Two riders in a private Progreso freestyle heat after landing a KGB and S-Bend](docs/progreso.webp)
 
-Each [Weekly Cup](https://coralwaycapital.com/kitefall/?play=ranks) highlights a different spot and discipline. Weekly boards reset at 00:00 UTC on Mondays. All-time boards keep the strongest personal bests. The server judges controls at 60 Hz. All competitors use the same spot-specific kite and assistance. No account is required.
+Each [Weekly Cup](https://kitefall.coralwaycapital.com/?play=ranks) highlights a different spot and discipline. Weekly boards reset at 00:00 UTC on Mondays. All-time boards keep the strongest personal bests. The server judges controls at 60 Hz. All competitors use the same spot-specific kite and assistance. No account is required.
 
 **Privacy** · Use a nickname you are comfortable displaying. Qualifying results are public, including results from private rooms. Replay sharing starts off. Opt in before joining if you want others to watch and challenge your best run. Replay data contains in-game controls. Withdraw shared runs in Leaderboards from the same browser. Clearing browser storage can break access to your profile. A downloaded copy cannot be recalled. See [hosting and retention details](server/README.md).
 
 ## Ride offline
 
 Open the downloaded **Kitefall.html** in a WebGL 2 browser. The file contains the entire solo game, artwork, fonts and audio synthesizer. The multiplayer button opens the hosted game. Local progress is specific to the browser and site or file location. In private windows or with storage blocked, it may last only until the tab closes.
+
+**Move your progress** · In your original browser, open **Records → Transfer progress → Save file**. On the new device or site, select **Open file**, review the totals and tap **Merge into my records**. The game keeps your best results, fastest times and strongest medals. It combines learned tricks and favorites and takes the higher count for landings and crashes. The file stays on your device.
+
+The [previous address](https://coralwaycapital.com/kitefall/) and [new game site](https://kitefall.coralwaycapital.com/) share heats and leaderboards. Each keeps its own browser profile. To withdraw a replay, use the browser and address that originally shared it. Online credentials, settings and race ghosts stay out of the transfer file.
 
 | Mode | Challenge |
 | --- | --- |
@@ -67,6 +73,14 @@ The board starts planing automatically. Touch players use a steering stick and t
 
 Hold a direction while grabbing, removing the board, looping or passing to change the move. Tap a spin for 180° or hold to keep turning. **H** hides instruments and **M** toggles audio. In the main menu press **G** for the gear studio, **T** for World Tour, **K** for the trick book or **O** for multiplayer.
 
+## Riding gear and cameras
+
+Press **G** on the title screen to open **Gear studio**. Choose one of eight colors and turn the rider by dragging. Select **Jersey** or **Board** and tap **Flip** to see the reverse. Each Progreso partner has its own sleeve patch. Instituto Tropical is also on the board and Yuckite appears on both sides of the canopy. The Coral Way Capital jersey has a chest print and a single mark across the back.
+
+While riding, press **C** once from **Chase** to get down to **Waterline**. Cycle through **Wide**, **Rail**, **Helmet**, **Lines** and **Wingtip**, then choose **Canopy** to look down at the kite and rider together. **Drone** follows a pack through the gates. Touch players can tap the camera button.
+
+![On the water in Progreso, a board off, a sunset race and the canopy from above](docs/kit.webp)
+
 **Replay** · Press **D** for automatic camera cuts and speed changes. Use **Space** to pause, **← / →** to step, and drag to orbit. Scroll or pinch to zoom. Download a PNG or record a full jump with sound in browsers that support canvas recording. Use **↑ / ↓** to skip between highlights in shared replays. Select **Ride card** on the results screen to save a 1080 × 1350 image with a real action frame and your score.
 
 ## Read the water
@@ -99,6 +113,7 @@ npm test
 npm run test:server
 npm run test:browser
 npm run test:features
+npm run test:transfer
 npm run test:audio
 npm run test:online
 npm run test:series
@@ -108,6 +123,6 @@ Browser tests use Playwright with system Chromium, `CHROMIUM_PATH` or Playwright
 
 ## Partners and credits
 
-Kitefall is presented by [Coral Way Capital](https://coralwaycapital.com/). Our local Progreso sponsors are [Instituto Tropical Kite Beach Club](https://www.yuckite.com/precios#:~:text=Instituto%20Tropical) and [Yuckite](https://www.yuckite.com/). Sponsor links open on request. They carry no rider name, room code or score.
+Kitefall is presented by [Coral Way Capital](https://coralwaycapital.com/). Our local Progreso sponsors are [Instituto Tropical Kite Beach Club](https://www.yuckite.com/precios#:~:text=Instituto%20Tropical) and [Yuckite](https://www.yuckite.com/). Open **Kit partners** from the gear studio or the podium to visit a club or get in touch with Coral Way Capital. Links open on request. They carry no rider name, room code or score.
 
 The [footage study](FOOTAGE.md) identifies the 13 reference videos. The [artwork notes](ARTWORK.md) cover the original illustrated title screen and partner marks. Three.js renders gameplay. Web Audio synthesizes the sound. The standalone HTML contains the Three.js MIT license and SIL Open Font Licenses for Anton, Archivo and Inter.

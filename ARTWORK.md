@@ -6,9 +6,9 @@ The four spot thumbnails are stills of the playable Three.js environments. They 
 
 ## Partner credits
 
-The game uses the horizontal and mark-only variants of the Coral Way Capital Double Echo from the [official brand guide](https://coralwaycapital.com/brand/). It uses the [Instituto Tropical](https://static.wixstatic.com/media/23f04e_f46311bacf41477e83f02847089f76ac~mv2.png) and [Yuckite](https://static.wixstatic.com/media/23f04e_1ab2be35b8934bd69e8362ff2df49e06~mv2.png) marks published on [Yuckite’s site](https://www.yuckite.com/nosotros). The Instituto Tropical image is resized proportionally for the web. These marks identify the game’s sponsors. Their respective owners retain their rights.
+The jersey pairs the Coral Way Capital Double Echo with a two-line Archivo wordmark on the chest. Its back carries the standalone Double Echo from the [official brand guide](https://coralwaycapital.com/brand/). It uses the [Instituto Tropical](https://static.wixstatic.com/media/23f04e_f46311bacf41477e83f02847089f76ac~mv2.png) and [Yuckite](https://static.wixstatic.com/media/23f04e_1ab2be35b8934bd69e8362ff2df49e06~mv2.png) marks published on [Yuckite’s site](https://www.yuckite.com/nosotros). The Instituto Tropical image is resized proportionally for the web. Canvas textures put both club marks on the sleeves, Instituto Tropical on the board and Yuckite on both faces of the canopy. These marks identify the game’s sponsors. Their respective owners retain their rights.
 
-The link preview and the gameplay trailer use the game's own title composition. The Progreso screenshot comes from a private multiplayer test. The four-rider race in the trailer uses World Tour rivals. All ride cards draw from the recorded simulation on the player’s own device.
+The link preview and the gameplay trailer use the game's own title composition. The Progreso screenshot comes from a private multiplayer test. The Big Bay still and the gear gallery are frames from the gameplay trailer. The four-rider race in the trailer uses World Tour rivals. All ride cards draw from the recorded simulation on the player’s own device.
 
 ## Final generation prompt
 

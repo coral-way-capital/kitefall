@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { Form, black, lime, panel, suit, white, type Point } from './forms'
+import { onInkReady } from '../brand/ink'
+import { paintBoard } from './board-art'
 
 export const stance = .292
 export const deckHandle = .122
@@ -42,7 +44,7 @@ export function boardSkin(length = 36, width = 12) {
     const start = positions.length / 3
     for (const i of [a, b, a + plane, b + plane]) {
       positions.push(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
-      uv.push(.015, .96)
+      uv.push(.003, .96)
     }
     indices.push(start, start + 1, start + 2, start + 2, start + 1, start + 3)
   }
@@ -61,72 +63,6 @@ export function boardSkin(length = 36, width = 12) {
   geometry.setIndex(indices)
   geometry.computeVertexNormals()
   return geometry
-}
-
-function paintBoard(texture: THREE.CanvasTexture, color: string) {
-  const context = (texture.image as HTMLCanvasElement).getContext('2d')!
-  function print(ink: string, coordinates: number[]) {
-    context.beginPath()
-    for (let i = 0; i < coordinates.length; i += 2) {
-      context.lineTo(coordinates[i], coordinates[i + 1])
-    }
-    context.closePath()
-    context.fillStyle = ink
-    context.fill()
-  }
-  const dark = '#101a29'
-  const bone = '#fff5db'
-  context.fillStyle = color
-  context.fillRect(0, 0, 1024, 640)
-  context.save()
-  context.beginPath()
-  context.rect(0, 0, 1024, 320)
-  context.clip()
-  print(dark, [30, 320, 353, -2, 559, -2, 219, 320])
-  print(dark, [484, 321, 715, 0, 996, -2, 620, 320])
-  print(bone, [590, 0, 704, 0, 288, 322, 497, 101, 403, 146])
-  print(bone, [808, 180, 949, 0, 1024, 0])
-  print('#dbff35', [40, 226, 111, 284, 177, 101, 107, 194])
-  // Thin laminate stripes. The size plate and serial marks sit clear of the
-  // pad inserts so they remain readable with the feet strapped in.
-  print(bone, [63, 320, 387, 0, 395, 0, 71, 320])
-  print(dark, [109, 230, 136, 207, 186, 207, 160, 230])
-  context.fillStyle = bone
-  context.font = 'bold 12px sans-serif'
-  context.fillText('139 × 42', 129, 223)
-  context.fillStyle = dark
-  for (let i = 0; i < 12; i++) context.fillRect(740 + 6 * i, 222, 3, i % 3 === 0 ? 24 : 14)
-  context.fillStyle = 'rgba(255,255,255,.094)'
-  for (let i = -320; i < 1024; i += 7) {
-    context.beginPath()
-    context.moveTo(i, 0)
-    context.lineTo(i + 320, 320)
-    context.lineTo(i + 319.1, 320)
-    context.fill()
-  }
-  context.translate(888, 110)
-  context.rotate(Math.PI / 2)
-  context.transform(1, 0, -.21, 1, 0, 0)
-  context.fillStyle = dark
-  context.fillRect(-50, -12, 203, 60)
-  context.fillStyle = bone
-  context.font = '900 50px Anton, Impact, sans-serif'
-  context.fillText('KITEFALL', -40, 38, 185)
-  context.restore()
-
-  context.save()
-  context.translate(0, 640)
-  context.scale(1, -1)
-  print(dark, [43, 226, 226, -1, 311, 0])
-  print(dark, [253, 320, 637, 0, 847, 0, 679, 148, 984, 81, 508, 320])
-  print(bone, [394, 0, 724, 0, 551, 117, 647, 87, 268, 320, 467, 78, 353, 115])
-  print(bone, [836, 320, 963, 320, 1018, 216])
-  print(dark, [56, 226, 242, 0, 250, 0])
-  print('#dbff35', [760, 296, 944, 112, 783, 295])
-  context.fillStyle = 'rgba(255,255,255,.16)'
-  for (let i = 0; i < 8; i++) context.fillRect(420 + 5 * i, 266, 3, 29)
-  context.restore()
-  texture.needsUpdate = true
 }
 
 function fittings() {
@@ -204,26 +140,45 @@ function fittings() {
 export class Twintip {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
   private texture?: THREE.CanvasTexture
+  private color = ''
 
   constructor() {
     if (typeof document !== 'undefined') {
       const canvas = document.createElement('canvas')
-      canvas.width = 1024
-      canvas.height = 640
+      canvas.width = 1536
+      canvas.height = 960
       this.texture = new THREE.CanvasTexture(canvas)
       this.texture.colorSpace = THREE.SRGBColorSpace
       this.texture.anisotropy = 4
+      this.texture.addEventListener('dispose', () => { this.texture = undefined })
     }
-    const material = new THREE.MeshStandardMaterial({ map: this.texture ?? null, roughness: .39 })
+    const map = this.texture ?? null
+    // Cool reflected light from the water keeps the print readable when
+    // the board is in shadow. Reuse the atlas to preserve the dark inks.
+    const material = new THREE.MeshStandardMaterial({
+      map, roughness: .47, emissiveMap: map,
+      emissive: 0xd5f6ff, emissiveIntensity: map ? .15 : 0,
+    })
     this.mesh = new THREE.Mesh(boardSkin(), material)
-    this.mesh.name = 'Kitefall / 139 × 42 twin-tip'
+    this.mesh.name = 'Instituto Tropical / Yucatán 139 × 42 twin-tip'
     this.mesh.add(fittings())
-    this.setColor('#ff4821')
+    if (this.texture) {
+      this.color = '#ff4821'
+      onInkReady(() => this.redraw(), true)
+    } else this.setColor('#ff4821')
   }
 
   setColor(color: string) {
-    if (this.texture) paintBoard(this.texture, color)
+    if (color === this.color) return
+    this.color = color
+    if (this.texture) this.redraw()
     else this.mesh.material.color.set(color)
+  }
+
+  private redraw() {
+    if (!this.texture) return
+    paintBoard(this.texture.image as HTMLCanvasElement, this.color)
+    this.texture.needsUpdate = true
   }
 }
 

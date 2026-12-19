@@ -23,7 +23,7 @@ for (const f of ['arena','boards','index','play','game.bundle']) {
   const p = 'server/'+f+'.mjs'
   bundle(join(root,p),p)
 }
-for (const p of ['deploy/kitefall.service','deploy/route.caddy']) bundle(join(root,p),p)
+for (const p of ['deploy/kitefall.service','deploy/route.caddy','deploy/site.caddy']) bundle(join(root,p),p)
 const ws = 'node_modules/ws/'
 for (const f of ['index.js','wrapper.mjs','LICENSE','package.json',
   ...readdirSync(join(root,ws,'lib')).filter(n => /^[a-z-]+\.js$/.test(n)).map(n=>'lib/'+n)]) {

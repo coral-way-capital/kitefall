@@ -64,7 +64,7 @@ try {
   const room = await p.locator('.invite-strip strong').textContent()
   assert.match(room, /^[A-Z0-9]{6}$/)
   console.log(now(),'Private lobby created at', new URL(address).origin)
-  const q = await start('Viento', { width:864, height:540 }, address + '?room=' + room)
+  const q = await start('Viento', { width:864, height:540 }, (process.env.KITEFALL_INVITE_URL || address) + '?room=' + room)
   assert.equal(await q.inputValue('#room-input'), room)
   assert.equal(await q.isChecked('#share-run'), false)
   await act(q, 'net-join')

@@ -44,7 +44,7 @@ export function racerGeometry() {
   const triangles: number[] = []
   function add(mesh: ReturnType<Form['mesh']>, bone: number, bend?: number) {
     const { geometry, material } = mesh
-    const { position, normal, color } = geometry.attributes
+    const { position, normal, color, uv } = geometry.attributes
     const start = positions.length / 3
     const kit = new Uint8Array(position.count)
     for (const i of geometry.userData.accents) kit[i] = 1
@@ -53,7 +53,12 @@ export function racerGeometry() {
       const y = position.getY(i)
       positions.push(position.getX(i), y, position.getZ(i))
       normals.push(normal.getX(i), normal.getY(i), normal.getZ(i))
-      colors.push(color.getX(i), color.getY(i), color.getZ(i))
+      // Dyed vertices already use uKit. Pack their print coordinates into
+      // the unused color slots to keep the same vertex and draw budget.
+      if (bone === 0 && uv.getY(i) > 0) {
+        kit[i] = 3
+        colors.push(uv.getX(i), uv.getY(i), 0)
+      } else colors.push(color.getX(i), color.getY(i), color.getZ(i))
       const factor = bend ? THREE.MathUtils.smoothstep(y, bend - .07, bend + .07) : 0
       rig.push(bone, bend ? bone + 1 : bone, factor, kit[i])
     }
@@ -62,7 +67,9 @@ export function racerGeometry() {
     material.dispose()
   }
   // Keep in sync with Rider.writeMatrices.
-  add(buildTorso(true), 0)
+  const torso = buildTorso(true)
+  const jersey = torso.material.map
+  add(torso, 0)
   add(buildHead(true), 1)
   add(deck(), 2)
   add(bar(), 3)
@@ -78,6 +85,8 @@ export function racerGeometry() {
     add(raceLimb('leg'), base + 4, lengths.leg[0])
   }
   const shape = new THREE.BufferGeometry()
+  shape.userData.jersey = jersey
+  if (jersey) shape.addEventListener('dispose', () => jersey.dispose())
   shape.setIndex(triangles)
   shape.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   shape.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
@@ -96,6 +105,7 @@ export class RacerSkin {
       uniforms: {
         bones: { value: this.matrices },
         uKit: { value: this.kit },
+        uPrint: { value: shape.userData.jersey },
         uSun: { value: ocean.sun },
         uMist: { value: ocean.horizon },
       },
@@ -104,25 +114,36 @@ export class RacerSkin {
         uniform vec3 uKit, uSun, uMist;
         attribute vec4 rig;
         attribute vec3 color;
-        varying vec3 vLit;
+        varying vec3 vLit, vLight;
+        varying vec2 vPrint;
         void main() {
           mat4 bone = bones[int(rig.x)] * (1.0 - rig.z) + bones[int(rig.y)] * rig.z;
           vec4 world = bone * vec4(position, 1.);
           vec3 n = normalize(mat3(bone) * normal);
-          vec3 pigment = rig.w < .5 ? color : rig.w < 1.5 ? uKit : uKit * vec3(.60, .35, .45);
+          vPrint = rig.w > 2.5 ? color.xy : vec2(0.);
+          vec3 pigment = rig.w < .5 ? color : rig.w == 2. ? uKit * vec3(.60, .35, .45) : uKit;
           float day = smoothstep(.18, .46, uSun.y);
           vec3 key = mix(vec3(.98, .52, .28), vec3(.86, .82, .74), day);
           vec3 fill = mix(vec3(.46, .36, .39), vec3(.44, .66, .74), day) * (.85 + .23 * n.y);
-          vec3 lit = pigment * (fill + key * max(0., dot(n, uSun)));
           vec3 eye = world.xyz - cameraPosition;
-          vLit = mix(uMist, lit, exp(-dot(eye, eye) * .0000011));
+          float clear = exp(-dot(eye, eye) * .0000011);
+          vLight = (fill + key * max(0., dot(n, uSun))) * clear;
+          vLit = uMist * (1. - clear) + pigment * vLight;
           gl_Position = projectionMatrix * viewMatrix * world;
         }
       `,
       fragmentShader: /* glsl */ `
-        varying vec3 vLit;
+        varying vec3 vLit, vLight;
+        varying vec2 vPrint;
+        uniform sampler2D uPrint;
+        uniform vec3 uKit;
         void main() {
-          gl_FragColor = vec4(vLit, 1.0);
+          vec3 lit = vLit;
+          if (vPrint.y > 0.) {
+            vec4 ink = texture2D(uPrint, vPrint, -.34);
+            lit += (ink.rgb - uKit) * ink.a * vLight;
+          }
+          gl_FragColor = vec4(lit, 1.0);
           #include <colorspace_fragment>
         }
       `,

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Spot } from './catalog'
 import { start } from './cross/layout'
+import { onInkReady, stamp } from './brand/ink'
 import type { Ocean } from './ocean'
 import { Form, type Point } from './rider/forms'
 import type { RideState } from './sim'
@@ -16,21 +17,6 @@ function artwork() {
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
-  // Share the inline image modules used by the partner panel. Browser builds
-  // resolve the URLs at build time. The simulation never decodes image files.
-  const prints = import.meta.glob<string>(['./brand/instituto-tropical.png', './brand/yuckite.png'], {
-    eager: true, query: '?inline', import: 'default',
-  })
-  const marks = import.meta.glob<string>('./brand/double-echo-mark-dark.svg', {
-    eager: true, query: '?raw', import: 'default',
-  })
-  const xml = new DOMParser().parseFromString(marks['./brand/double-echo-mark-dark.svg'], 'image/svg+xml')
-  const mark = xml.querySelector('svg')!
-  const wordmarks = ['instituto-tropical', 'yuckite'].map(name => {
-    const image = new Image()
-    image.src = prints['./brand/' + name + '.png']
-    return image
-  })
   function draw() {
     for (let i = 0; i < 3; i++) {
       ctx.save()
@@ -53,18 +39,7 @@ function artwork() {
         for (let y = 163; y <= 223; y += 19) ctx.fillRect(48, y, 160, 12)
         ctx.restore()
       } else {
-        // Trace the supplied Double Echo at texture resolution.
-        ctx.save()
-        ctx.translate(21, 45)
-        ctx.scale(3.32, 3.32)
-        ctx.lineWidth = 5
-        ctx.lineCap = 'square'
-        ctx.strokeStyle = '#f2e9d8'
-        for (const path of mark.querySelectorAll('path')) ctx.stroke(new Path2D(path.getAttribute('d')!))
-        const dot = mark.querySelector('rect')!
-        ctx.fillStyle = dot.getAttribute('fill')!
-        ctx.fillRect(dot.x.baseVal.value, dot.y.baseVal.value, dot.width.baseVal.value, dot.height.baseVal.value)
-        ctx.restore()
+        stamp(ctx, 'echo', 126, 151, 159, 163)
       }
       ctx.fillStyle = ['#f2e9d8', '#fff6de', '#063142'][i]
       ctx.textAlign = 'center'
@@ -77,19 +52,18 @@ function artwork() {
         ctx.fillText('CORAL WAY', 0, -46, 610)
         ctx.font = 'bold 76px Archivo, Arial, sans-serif'
         ctx.fillText('C A P I T A L', 0, 51, 540)
-      } else if (wordmarks[i - 1].naturalWidth) {
-        const image = wordmarks[i - 1]
-        const h = 642 * image.naturalHeight / image.naturalWidth
+      } else {
         if (i === 2) {
           ctx.fillStyle = '#fffef7'
           ctx.beginPath()
           ctx.roundRect(-341, -108, 674, 216, 14)
           ctx.fill()
         }
-        ctx.drawImage(image, -321, -h / 2, 642, h)
-      } else {
-        ctx.font = i === 1 ? '126px Anton, sans-serif' : '178px Anton, sans-serif'
-        ctx.fillText(i === 1 ? 'Instituto Tropical' : 'Yuckite', 0, 0, 614)
+        if (!stamp(ctx, i === 1 ? 'tropical' : 'yuckite', 0, 0, 642, 192)) {
+          ctx.font = i === 1 ? '126px Anton, sans-serif' : '178px Anton, sans-serif'
+          ctx.fillStyle = i === 1 ? '#fff6de' : '#063142'
+          ctx.fillText(i === 1 ? 'Instituto Tropical' : 'Yuckite', 0, 0, 614)
+        }
       }
       ctx.restore()
       ctx.fillStyle = 'rgba(255,255,255,.25)'
@@ -99,8 +73,7 @@ function artwork() {
     }
     texture.needsUpdate = true
   }
-  draw()
-  void Promise.allSettled([document.fonts.ready, ...wordmarks.map(image => image.decode())]).then(draw)
+  onInkReady(draw, true)
   return texture
 }
 

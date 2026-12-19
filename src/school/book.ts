@@ -41,6 +41,21 @@ export class Book {
     })
   }
 
+  get stars() { return [...this.pins] }
+
+  mergeStars(ids: readonly string[]) {
+    for (const id of saved()) this.pins.add(id)
+    for (const id of ids) this.pins.add(id)
+    return this.saveStars()
+  }
+
+  private saveStars() {
+    try {
+      localStorage.setItem(pinKey, JSON.stringify(this.stars))
+      return true
+    } catch { return false }
+  }
+
   open(lesson: Trick) {
     this.search.value = ''
     this.missing = this.pinned = false
@@ -110,7 +125,7 @@ export class Book {
     if (command === 'pin-lesson') {
       const id = this.selection.id
       if (!this.pins.delete(id)) this.pins.add(id)
-      try { localStorage.setItem(pinKey, JSON.stringify([...this.pins])) } catch { /* Session only. */ }
+      this.saveStars()
       toast(this.pins.has(id) ? 'Trick saved' : 'Trick removed')
     }
     if (command === 'show-pins') this.pinned = !this.pinned

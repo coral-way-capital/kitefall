@@ -21,7 +21,7 @@ class Side {
   readonly ankle = new THREE.Vector3()
 
   constructor(readonly sign: number, parent: THREE.Group, compact: boolean) {
-    this.arm = new Limb('arm', compact)
+    this.arm = new Limb('arm', compact, sign)
     this.leg = new Limb('leg', compact)
     this.hand = compact ? new THREE.Object3D() : buildHand(sign)
     this.foot = compact ? new THREE.Object3D() : buildFoot(sign)
@@ -114,6 +114,29 @@ export class Rider {
       side.arm.matrices(target[base + 2], target[base + 3], this.pelvis.matrixWorld, side.shoulder)
       side.leg.matrices(target[base + 4], target[base + 5], this.pelvis.matrixWorld, side.hip)
     }
+  }
+
+  /** Project just the extremities of the current pose. During a board-off
+   * the toes can pass the edge of the picture long before either board tip.
+   * The callback consumes each center immediately, using one scratch vector. */
+  silhouette(extent: (center: THREE.Vector3, radius: number) => number) {
+    let edge = Math.max(extent(this.head, .178), extent(this.harness, .23),
+      extent(this.barLeft, .045), extent(this.barRight, .045),
+      extent(this.tip, .12), extent(this.tail, .12))
+    const p = this.point
+    for (const { sign, hand, foot, arm, leg, shoulder } of this.sides) {
+      const parent = this.pelvis.matrixWorld
+      const deck = this.twin.mesh.matrixWorld
+      edge = Math.max(edge,
+        extent(p.setFromMatrixPosition(hand.matrixWorld), .111),
+        extent(p.setFromMatrixPosition(foot.matrixWorld), .163),
+        extent(p.copy(shoulder).applyMatrix4(parent), .11),
+        extent(p.copy(arm.joint).applyMatrix4(parent), .077),
+        extent(p.copy(leg.joint).applyMatrix4(parent), .093),
+        extent(p.set(sign * .654, .053, -.156).applyMatrix4(deck), .069),
+        extent(p.set(sign * .654, .053, .156).applyMatrix4(deck), .069))
+    }
+    return edge
   }
 
   setColor(color: string) {

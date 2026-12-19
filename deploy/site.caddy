@@ -1,0 +1,9 @@
+# Standalone hostname. Use the same backend as the path-based alias.
+kitefall.example.org {
+	reverse_proxy 127.0.0.1:3000 {
+		header_up -Cookie
+		header_up -Authorization
+		header_up X-Forwarded-For {client_ip}
+		stream_close_delay 5m
+	}
+}

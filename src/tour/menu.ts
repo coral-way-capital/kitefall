@@ -1,7 +1,7 @@
 import { modes, spots } from '../catalog'
 import { icon } from '../icons'
 import { button, el, panel } from '../menu'
-import { partnerLine, localSponsors } from '../partner'
+import { kitLink } from '../partner'
 import { rankEntry, scoreText, intro } from '../online/cards'
 import { goalText, series, type Circuit, type Passport, type Stop } from './circuit'
 
@@ -47,7 +47,6 @@ export function tourPanel(pass: Passport, current: Stop) {
           ${button('tour-start', best ? 'Ride again' : 'Ride event', 'play','primary')}
           ${current.move ? button('tour-watch', 'Study trick', 'book') : ''}
         </div>
-        ${current.spot === 'progreso' ? localSponsors() : partnerLine()}
       </div>
     </div>
     </div>`, true)
@@ -88,5 +87,5 @@ export function tourResults(circuit: Circuit, pass: Passport, earned: number) {
       ${result.place ? button('card','Ride card','camera','text-btn') : ''}
       ${button('home','Menu','home','text-btn')}
     </div>
-    ${choice.spot === 'progreso' ? localSponsors() : partnerLine()}`, false, false)
+    ${kitLink()}`, false, false)
 }

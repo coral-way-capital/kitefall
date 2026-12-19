@@ -29,7 +29,7 @@ export interface Records {
 }
 
 const settingsKey = 'kitefall.settings.v1'
-const recordsKey = 'kitefall.logbook.v1'
+export const recordsKey = 'kitefall.logbook.v1'
 
 function readObject(key: string) {
   try {
