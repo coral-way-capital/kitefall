@@ -74,7 +74,7 @@ export function panel(title: string, body: string, wide = false, canClose = true
   element.scrollTop = 0
 }
 
-export function settingsPanel(settings: Settings, home: boolean, competition = false) {
+export function settingsPanel(settings: Settings, home: boolean, competition = false, mobile = '') {
   const row = (setting: keyof Settings, name: string, value: string | boolean, caption = '') => {
     const toggle = typeof value === 'boolean'
     const control = toggle ? '<span class="switch"></span>' : `<span class="setting-value">${value}${icon('next')}</span>`
@@ -85,6 +85,7 @@ export function settingsPanel(settings: Settings, home: boolean, competition = f
   const preset = settings.quality
   const qualityLabel = { auto: 'Adaptive', low: 'Performance', high: 'High' }[preset]
   panel('Settings', [
+    mobile,
     row('sound', 'Audio', settings.sound),
     row('music', 'Music', settings.music),
     row('quality', 'Graphics', qualityLabel),
@@ -139,7 +140,7 @@ export function spotPanel(spot: Spot, size: number) {
     <div class="panel-bottom">${button('close', 'Done', 'check', 'primary')}</div>`)
 }
 
-export function controlsPanel(device: Device) {
+export function controlsPanel(device: Device, home = false) {
   const devices = { keys: 'Keyboard', pad: 'Gamepad', touch: 'Touch' }
   const tabs = Object.entries(devices).map(([key, text]) =>
     `<button class="${device === key ? 'selected' : ''}" data-do="device" data-device="${key}">${text}</button>`)
@@ -147,13 +148,20 @@ export function controlsPanel(device: Device) {
     `<div class="key-row">${item.label}<span>${caps(id, device)}</span></div>`)
   panel('Controls', `
     <div class="tabs">${tabs.join('')}</div>
+    ${device === 'touch' ? `<div class="touch-intro">
+      <p><b>Hold Edge.</b> Release when it turns white. Tap Loop on the way up to send a megaloop.${home ? ' Try four guided tricks in First ride.' : ''}</p>
+      <div class="touch-tools">
+        ${home ? button('first-ride','First ride','play','primary') : ''}
+        ${button('thumb','Touch controls','controls')}
+      </div>
+    </div>` : ''}
     <div class="key-list">${table.join('')}</div>
     <p class="key-note">You ride automatically. Load the edge, then release at full power. Loop early for a megaloop or on descent for a heliloop. Unhook on the water for a low raley.</p>
     <p class="key-note">In the air, combine a direction with a grab, a board off, a loop or a pass. Tap a spin to turn 180° or hold it to keep spinning. The Trick book shows the exact timing.</p>
     <p class="key-note">With kite assist off, raise the kite just before takeoff, then dive it gently and turn downwind as you land.</p>
     ${device === 'keys' ? '<p class="key-note">Arrows also steer. L loops, M toggles sound and H hides the display. In practice, V changes air speed and Y starts the next trick. Use D for replay edits and N to watch rivals after finishing Kitecross.</p>' : ''}
     ${device === 'pad' ? '<p class="key-note">At the menu, use the D-pad and A to choose. X opens the trick book, Y opens the gear studio, LB opens World Tour, RB opens Settings and Select opens multiplayer.</p>' : ''}
-    ${device === 'touch' ? '<p class="key-note">Rest a thumb on the left stick. Use your other thumb to hold Edge and release. In practice, tap the speed label to slow the move down in the air.</p>' : ''}
+    ${device === 'touch' ? '<p class="key-note">During a jump the buttons beside the stick become Loop or Pass, plus Grab. Use them while holding another move. In practice, tap the speed label to slow down in the air. Tap the camera to change views, or hold to see all nine.</p>' : ''}
     <div class="panel-bottom">${button('close', 'Got it', 'check', 'primary')}</div>`, true)
 }
 
@@ -200,7 +208,7 @@ export function pausePanel(session: Session, replay: boolean, finish = 'End sess
     </div>`)
 }
 
-export function savePanel(mime: string, speed: number, seconds: number) {
+export function savePanel(mime: string, speed: number, seconds: number, extra = '') {
   const format = mime.includes('mp4') ? 'MP4' : 'WebM'
   panel('Save replay', `
     <p>Save a clean frame from this angle.${mime
@@ -209,7 +217,7 @@ export function savePanel(mime: string, speed: number, seconds: number) {
     <div class="panel-bottom">
       ${button('photo', 'Photo · PNG', 'camera', mime ? 'secondary' : 'primary')}
       ${mime ? button('record', (speed ? 'Video · ' : 'Auto edit · ') + format, 'video', 'primary') : ''}
-    </div>`)
+    </div>${extra}`)
 }
 
 export function resultsPanel(session: Session, hasClip: boolean, race: { cleared: number; count: number; penalty: number }) {

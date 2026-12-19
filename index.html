@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Kitefall" />
     <meta name="theme-color" content="#06172b" />
     <meta name="description" content="Kitefall, a 3D kiteboarding game. Ride four spots, learn powered tricks and put together your best big-air or freestyle heat." />
     <meta property="og:title" content="Kitefall · Kiteboarding" />
@@ -33,6 +37,7 @@
             <i data-icon="down"></i>
           </button>
           <div class="toolbar">
+            <button class="square" id="open-phone" data-do="phone" aria-label="Play on phone" title="Play on phone"><i data-icon="phone"></i></button>
             <button class="square" data-do="kit" aria-label="Gear studio" title="Gear studio (G)"><i data-icon="kit"></i></button>
             <button class="square" data-do="sound" aria-label="Mute audio" title="Mute audio (M)"><i data-icon="sound"></i></button>
             <button class="square" data-do="settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
@@ -101,19 +106,23 @@
 
       <div id="count-in" hidden role="status"></div>
       <aside id="touch" hidden aria-label="Touch controls">
-        <div id="stick"><span></span></div>
+        <div id="stick" role="group" aria-label="Drag to steer and raise or lower the kite">
+          <span></span><i class="axis n"></i><i class="axis s"></i><i class="axis e"></i><i class="axis w"></i>
+        </div>
         <div id="touch-left">
-          <button data-hold="tack">Turn</button>
+          <button data-hold="tack" id="touch-turn">Turn</button>
           <button data-hold="unhook" id="touch-unhook">Unhook</button>
         </div>
         <div id="touch-right">
-          <button data-hold="spinBack" class="spin-key" aria-label="Backside spin">BS</button>
-          <button data-hold="spinFront" class="spin-key" aria-label="Frontside spin">FS</button>
-          <button data-hold="back">Back</button><button data-hold="front">Front</button>
+          <button data-hold="back" aria-label="Back roll">Back</button>
           <button data-hold="grab">Grab</button>
-          <button data-hold="boardOff" id="touch-off">Off</button>
-          <button data-hold="pass" id="touch-pass" hidden>Pass</button>
-          <button data-hold="loop">Loop</button><button data-hold="edge" id="touch-edge">Edge</button>
+          <button data-hold="front" aria-label="Front roll">Front</button>
+          <button data-hold="spinBack" class="spin-key" aria-label="Backside spin">BS</button>
+          <button data-hold="boardOff" id="touch-off" aria-label="Board off">Off</button>
+          <button data-hold="pass" id="touch-pass" aria-label="Pass the bar" hidden>Pass</button>
+          <button data-hold="spinFront" class="spin-key" aria-label="Frontside spin">FS</button>
+          <button data-hold="loop">Loop</button>
+          <button data-hold="edge" id="touch-edge" aria-label="Hold Edge and release to jump"><span id="edge-word">Edge</span></button>
         </div>
       </aside>
       <section id="replay" hidden aria-label="Instant replay">
@@ -129,7 +138,7 @@
           <button class="square" data-do="camera" title="Change camera (C)" aria-label="Change camera"><i data-icon="camera"></i></button>
           <button class="square" data-do="close" title="Close replay (Esc)" aria-label="Close replay"><i data-icon="close"></i></button>
         </div>
-        <div class="replay-hint">Drag to orbit · Scroll to zoom · H to hide controls</div>
+        <div class="replay-hint"><span>Drag to orbit · Scroll to zoom · H to hide controls</span><span>Drag to orbit · Pinch to zoom</span></div>
         <div class="replay-track">
           <button data-do="film-play" id="film-play" class="square" title="Play or pause (Space)" aria-label="Play or pause"><i data-icon="pause"></i></button>
           <span id="film-time"></span>
@@ -150,7 +159,7 @@
           </div>
           <div id="groups" class="tabs"></div>
           <div id="lesson-tools">
-            <label class="find-trick"><i data-icon="search"></i><input id="lesson-search" type="search" placeholder="Search all tricks" aria-label="Search all tricks" autocapitalize="off" autocomplete="off" maxlength="55" /></label>
+            <label class="find-trick"><i data-icon="search"></i><input id="lesson-search" type="search" enterkeyhint="search" placeholder="Search all tricks" aria-label="Search all tricks" autocapitalize="off" autocomplete="off" maxlength="55" /></label>
             <button class="lesson-filter" data-do="show-pins" title="Show saved tricks" aria-label="Show saved tricks"><i data-icon="star"></i></button>
             <button class="lesson-filter" data-do="show-missing" title="Show unlanded tricks" aria-label="Show unlanded tricks"><i data-icon="filter"></i></button>
           </div>
@@ -174,7 +183,10 @@
             <div class="lesson-line"><h3 id="lesson-name"></h3><button data-do="pin-lesson" class="lesson-filter" id="pin-lesson" title="Save trick" aria-label="Save trick"><i data-icon="star"></i></button><div id="recipe"></div></div>
             <p id="instruction"></p>
           </div>
-          <button data-do="practice" class="primary" id="practice">Practice <i data-icon="right"></i></button>
+          <div class="practice-actions">
+            <button data-do="practice" class="primary" id="practice">Practice <i data-icon="right"></i></button>
+            <button data-do="share-lesson" class="square" id="share-lesson" title="Share trick link" aria-label="Share trick link"><i data-icon="share"></i></button>
+          </div>
         </div>
       </section>
       <div id="overlay" hidden>

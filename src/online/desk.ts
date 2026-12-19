@@ -3,6 +3,7 @@ import type { Gear, Spot } from '../catalog'
 import type { Course } from '../cross'
 import type { Run } from './run'
 import { el, button, panel, toast } from '../menu'
+import { copyLink, invitation, shareLink } from '../mobile/phone'
 import { gameAddress, inviteBase } from './links'
 import type { ClientMessage, CourseChoice, Cup, HeatMode, Leader, OpenRoom, Period, RankedReplay, Result, Room, ServerMessage } from '../../server/protocol'
 import { Heat } from './heat'
@@ -49,24 +50,6 @@ function nickname() {
   return names[n % names.length] + n
 }
 
-export async function copyInvite(text: string, status: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast(status)
-  } catch {
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('aria-label', 'Copy invite')
-    area.style.cssText = 'position:fixed;inset:0;opacity:0'
-    document.body.append(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    area.remove()
-    if (ok) toast(status)
-    else window.prompt('Copy this link', text)
-  }
-}
-
 export class Desk {
   readonly socket = new Connection(packet => this.receive(packet), () => this.statusChanged())
   readonly user: cards.Profile
@@ -83,6 +66,7 @@ export class Desk {
   private host = false
   private cup?: Cup
   private entries?: Leader[]
+  private showCode = false
   private max = 6
   private rooms: OpenRoom[] = []
   private riders = 0
@@ -145,6 +129,7 @@ export class Desk {
     this.token = this.me = ''
     this.looking = undefined
     this.user.shareReplay = false
+    this.showCode = false
     this.room = this.results = this.heat = undefined
     this.finished = this.joining = this.host = false
   }
@@ -377,7 +362,7 @@ export class Desk {
         this.room.series ? 'Heat results' : 'Final standings'
       panel(title, cards.results(this.room, this.results, this.me, !!this.heat?.run.camera?.last))
     } else if (this.room) {
-      panel(this.room.series ? 'Triple Crown' : 'Heat lobby',cards.lobby(this.room, this.me, this.max))
+      panel(this.room.series ? 'Triple Crown' : 'Heat lobby',cards.lobby(this.room, this.me, this.max, this.showCode))
     } else {
       const screen = this.cup ? this.tab === 'play' ? cards.choose(this.choice, this.cup, this.user)
         : this.tab === 'join' ? cards.join(this.code, this.user)
@@ -416,7 +401,7 @@ export class Desk {
         (room.series.champions?.includes(this.me) ? ' · Champion' : '') : '')
     const url = `${inviteBase(path)}?play=ranks&mode=${room.mode}&spot=${room.spot}`
     if (navigator.share) void navigator.share({title, text: details, url}).catch(() => {})
-    else void copyInvite(title + '\n' + details + '\n' + url, 'Result copied')
+    else void copyLink(title + '\n' + details + '\n' + url, 'Result copied')
   }
 
   command(action: string, data: DOMStringMap) {
@@ -449,7 +434,15 @@ export class Desk {
       case 'net-all': this.period = 'all'; break
       case 'net-cup': this.choose(this.cup!); this.period = 'week'; break
       case 'net-copy':
-        if (path && this.room) void copyInvite(inviteBase(path) + '?room=' + this.room.code, 'Invite link copied')
+        if (path && this.room) void copyLink(invitation(this.room.code), 'Invite link copied')
+        return
+      case 'net-invite':
+        if (path && this.room) void shareLink(this.room.code)
+        return
+      case 'net-code':
+        this.showCode = !this.showCode
+        this.draw()
+        if (this.showCode) el('lobby-code')?.scrollIntoView({ block:'nearest' })
         return
       case 'net-rematch': this.socket.send({ type: 'rematch' }); return
       case 'net-start': this.socket.send({ type: 'start' }); return

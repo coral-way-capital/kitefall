@@ -1,0 +1,33 @@
+.replay-choices {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 10px;
+}
+#panel .replay-choices button,
+#panel:has(> .replay-choices) > .panel-bottom button {
+  min-width: 0;
+  flex: 1;
+  padding-inline: 6px;
+  gap: 7px;
+  font-size: clamp(12px, 3.5vw, 14px);
+}
+#panel:has(> .replay-choices) > .panel-bottom { align-items: stretch; margin-top: 16px }
+#panel > .replay-choices button { color: var(--teal) }
+.replay-preview { border-radius: 8px; overflow: hidden; background: #031324 }
+.replay-preview > * { display: block; object-fit: contain; width: 100%; max-height: 38vh; max-height: 38dvh }
+.replay-actions strong { display: block; color: var(--teal); font-size: 14px; margin: 15px 0 6px }
+.replay-actions .replay-choices { margin-top: 16px }
+#panel .replay-actions .replay-choices .secondary { flex-grow: 1.24 }
+@media (orientation: landscape) and (max-height: 520px) {
+  #panel:has(.replay-ready) { width: min(760px, 98%) }
+  .replay-ready { display: flex; align-items: center; gap: 18px }
+  .replay-preview { flex: 1; min-width: 0 }
+  .replay-preview > * { max-height: 54vh; max-height: 54dvh }
+  .replay-actions { flex: 1; min-width: 0 }
+  .replay-actions strong { margin-top: 0 }
+  #panel:has(> .replay-choices) .panel-top { margin-bottom: 12px }
+}
+@media (orientation: landscape) and (max-width: 620px) {
+  #panel .replay-actions .replay-choices button { font-size: 12px; gap: 5px }
+}

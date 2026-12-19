@@ -1,0 +1,177 @@
+/* Keep the canvas edge to edge. Only interactive and readable content
+   moves for a notch, rounded screen corner or home indicator. */
+:root {
+  --safe-t: env(safe-area-inset-top,0px);
+  --safe-r: env(safe-area-inset-right,0px);
+  --safe-b: env(safe-area-inset-bottom,0px);
+  --safe-l: env(safe-area-inset-left,0px);
+}
+html, body { overscroll-behavior: none }
+body, main { height: 100dvh }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+.fingers button { -webkit-touch-callout: none }
+.fingers input { user-select: text; -webkit-user-select: text }
+#game.fingers input:is([type=text],[type=search]) { font-size: 16px }
+#game.fingers #open-phone { display: none }
+@media (max-width: 640px) { #open-phone { display:none } }
+.fingers #overlay {
+  padding: max(10px,var(--safe-t)) max(10px,calc(var(--safe-r) + 4px)) max(10px,var(--safe-b)) max(10px,calc(var(--safe-l) + 4px));
+  backdrop-filter: blur(5px);
+}
+.fingers #panel .panel-top .square { --toolbar: 40px }
+.fingers #panel { padding: clamp(14px,4.6vmin,30px); -webkit-overflow-scrolling: touch }
+.fingers #panel-heading { font-size: clamp(23px,6.9vmin,34px) }
+.fingers .menu-header {
+  --toolbar: clamp(39px,10.3vmin,48px);
+  left: max(var(--gap),calc(var(--safe-l) + 5px));
+  right: max(var(--gap),calc(var(--safe-r) + 5px));
+  top: max(11px,calc(var(--safe-t) + 3px));
+}
+.fingers #hud { top: var(--safe-t) }
+.fingers #replay { inset: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l) }
+.fingers #hud :is(#score,#result-stamp,#trick,#training) { left: var(--left,var(--gap)) }
+.fingers #hud :is(.hud-bar,#field,#air-stats) { right: var(--right,var(--gap)) }
+.fingers #toast { top: max(calc(var(--safe-t) + 67px),14%) }
+.fingers #panel .setting { gap: 10px; min-height: 51px }
+.fingers #panel .setting small { line-height: 1.4 }
+.fingers #panel .setting .setting-value { flex-shrink: 0 }
+.fingers #panel .primary, .fingers #panel .secondary { min-height:44px }
+.fingers #panel .tabs button { min-height: 39px }
+.fingers :is(#lesson-tools input,.lesson-filter) { height: 38px }
+.fingers #lesson-tools input { min-width: 0 }
+.fingers .find-trick { min-width: 0 }
+.fingers #pin-lesson, .fingers .lesson-filter { width: 38px; flex-shrink: 0 }
+.fingers #pin-lesson { height: 38px }
+.fingers .lesson { min-height: 42px }
+.fingers .school-panel .tabs button { min-height: 35px }
+.lesson-details > .practice-actions { display:flex; width:auto; align-items:center; gap:9px; flex-shrink:0 }
+.fingers #practice { min-height: 41px }
+#share-lesson { --toolbar: 41px; flex:none }
+@media(max-aspect-ratio:4/5) {
+  .lesson-details > .practice-actions { width:100% }
+  #practice { flex:1; min-width:0 }
+}
+@media(aspect-ratio > 4/5) and (max-width:940px) {
+  .lesson-details > .practice-actions { flex-direction:column; align-items:stretch; gap:4px }
+  #share-lesson { width:auto; border-radius:6px; height:35px }
+}
+@media(aspect-ratio > 4/5) and (max-width:620px) {
+  .lesson-details > .practice-actions { gap:4px }
+  #practice { padding: 0 9px }
+  #practice .icon { display:none }
+}
+.fingers .demo-toolbar { --toolbar: 39px; top: max(var(--gap),calc(var(--safe-t) + 6px)); right: max(var(--gap),calc(var(--safe-r) + 7px)) }
+.fingers .school-panel .panel-top .square { --toolbar: 39px }
+.fingers .school-panel { padding-bottom: max(8px,var(--safe-b)) }
+.fingers input[type=range] { touch-action: none }
+.fingers #demo-action { bottom: max(45px,11%); max-width: calc(92% - var(--safe-r)) }
+.fingers #demo-seek { height: 21px }
+.fingers #beat-markers {
+  bottom: 25px; left: 6px; right: calc(6px + var(--safe-r));
+}
+.fingers #beat-markers button { min-width:8px; height:6px }
+.fingers #beat-markers button::before { inset: -3px -3px }
+.fingers .demo-progress { left:6px; right:calc(6px + var(--safe-r)); width:auto; bottom:1px }
+.fingers .replay-hint { pointer-events:none }
+.fingers .replay-hint span:first-child, #game:not(.fingers) .replay-hint span + span { display:none }
+.fingers .replay-track { bottom: max(var(--gap),12px) }
+.fingers .replay-hint { bottom: max(73px,calc(var(--gap) + 55px)) }
+.fingers .replay-track .square { --toolbar: 42px }
+.fingers #film-speed { min-width: 48px; min-height: 41px }
+.fingers .net-profile input { min-height: 40px }
+.fingers .net-actions :is(.primary,.secondary) { white-space: normal }
+
+/* Keep focused fields within the visual viewport above a software keyboard. */
+#game.typing #overlay {
+  top: var(--form-top); bottom: auto; height: var(--form-height);
+  padding-top: 5px; padding-bottom: 5px;
+}
+#game.typing #school {
+  top: var(--form-top); bottom: auto; height: var(--form-height);
+  display: block; background: var(--panel)
+}
+#game.typing .school-panel { height: 100%; width: 100%; padding: 8px max(14px,var(--safe-r)) 5px max(14px,var(--safe-l)) }
+#game.typing .school-panel :is(.tabs,.panel-top),
+#game.typing :is(.lesson-details,.demo-toolbar,#demo-action,.demo-progress,#beat-markers,#toast) { display: none }
+#game.typing #lessons { min-height: 0 }
+#game.typing .school-panel .lesson { min-height:41px }
+
+/* Tap targets stay clear of the primary artwork in either orientation. */
+@media (max-aspect-ratio:4/5) {
+  .fingers .menu-header { left: max(11px,3.4vw); right:max(11px,3.4vw) }
+  .fingers .menu-header .toolbar { gap: 5px }
+  .fingers #spot-choice { font-size:clamp(11px,2.92vw,15px); padding-inline:10px; gap:5px }
+  .fingers .menu-footer { bottom: max(2.55dvh,calc(var(--safe-b) + 8px)); gap:0; justify-content:space-evenly }
+  .fingers .menu-footer .text-btn { min-height: 46px; padding-inline: 2vw; gap: 5px }
+  .fingers .home-main { bottom: max(11.8%,calc(var(--safe-b) + 67px)) }
+  .fingers #disciplines { width: clamp(245px,69vw,380px); min-width:100%; gap:clamp(5px,.78dvh,10px) }
+  .fingers .discipline { height:clamp(40px,6.24dvh,68px) }
+  .fingers .school-panel .panel-top { top:max(var(--gap),calc(var(--safe-t) + 6px)); left:max(var(--gap),calc(var(--safe-l) + 7px)) }
+  .fingers #timer { right:var(--gap); top:calc(var(--gap) + 48px) }
+  .fingers #hud #field { top:calc(var(--gap) + 92px); min-height:31px }
+  .fingers #practice-speed { top:calc(var(--gap) + 46px); height:35px; font-size:11px }
+}
+@media(max-width:392px) {
+  .fingers #spot-choice :is(.divider,svg:nth-of-type(2),#spot-wind) { display: none }
+  .fingers #spot-choice { max-width: 45vw; min-width:0; white-space:nowrap }
+  .fingers #spot-name { overflow:hidden; text-overflow: ellipsis }
+  .fingers .menu-header .toolbar { gap: 3px }
+  .fingers #panel .primary, .fingers #panel .secondary { padding-inline: 12px }
+  .fingers #panel .net-actions button { padding-inline: 6px }
+  .fingers #panel .tabs button { padding-inline: 6px }
+  .fingers .school-panel .panel-top h2 { font-size: 17px }
+  .fingers .demo-toolbar { gap:4px }
+}
+@media(max-width:345px) {
+  .fingers .menu-header { --toolbar:36px }
+  .fingers #spot-choice { max-width: calc(100% - 159px) }
+  .fingers #panel .team-credits .team-art { width:22% }
+  .fingers .school-panel .panel-top h2 { display:none }
+  .fingers #hud .hud-bar { --toolbar:35px; gap:3px }
+  .fingers .menu-footer .text-btn { font-size:10px }
+}
+@media(aspect-ratio > 4/5) {
+  .fingers #school .school-panel { padding-left: max(13px,calc(var(--safe-l) + 7px)); padding-top: max(10px,calc(var(--safe-t) + 6px)) }
+  .fingers .lesson-details { padding-right: max(13px,calc(var(--safe-r) + 5px)); padding-bottom: max(8px,var(--safe-b)) }
+  .fingers #hud #field { top:calc(var(--toolbar) + var(--rail) + 10px) }
+}
+@media (aspect-ratio > 4/5) and (max-height:620px) {
+  .fingers #home { --pad: max(4.8vw,calc(var(--safe-l) + 9px)) }
+  .fingers .menu-header { left: var(--pad); top: max(8px,var(--safe-t)) }
+  .fingers .menu-footer { left: var(--pad); bottom: max(6px,var(--safe-b)); gap:clamp(12px,2.4vw,24px) }
+  .fingers .menu-footer button { min-height: 40px; font-size:clamp(11px,1.65vw,15px) }
+  .fingers .home-main {
+    top: calc(var(--safe-t) + 52px); bottom: calc(var(--safe-b) + 49px);
+    transform: none; justify-content: center;
+    width: clamp(267px,48vw,484px);
+  }
+  .fingers .wordmark { font-size:clamp(36px,min(10.7vw,16.6dvh),90px) }
+  .fingers #disciplines {
+    width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: clamp(5px,1.45dvh,9px); margin-top: clamp(9px,3.5dvh,24px);
+  }
+  .fingers .discipline {
+    height:clamp(36px,11.8dvh,57px); margin:0; gap:7px; padding:0 13px;
+    font-size:clamp(15px, min(4.75dvh,2.74vw),24px);
+  }
+  .fingers .discipline.active { transform:none; padding-left:16px }
+  .fingers .discipline:not(.online-entry) .time-label { display:none }
+  .fingers .discipline:not(.online-entry) { grid-template-columns:auto minmax(0,1fr) 1em }
+  .fingers .mode-label { white-space:nowrap }
+  .fingers .online-entry { grid-column:1 / -1 }
+  .fingers #spot-choice { font-size:12px }
+}
+@media (aspect-ratio > 4/5) and (max-height:365px) {
+  .fingers .brand-line { display:none }
+  .fingers .menu-header { --toolbar:36px; top:max(6px,var(--safe-t)) }
+  .fingers .menu-footer button { min-height:35px }
+  .fingers .wordmark { font-size:clamp(28px,calc(50dvh - 119px),54px) }
+  .fingers #disciplines { margin-top:9px; gap:4px }
+  .fingers .home-main { top:calc(var(--safe-t) + 46px); bottom:calc(var(--safe-b) + 38px) }
+  .fingers #hud #field { top:54px }
+}
+@media (aspect-ratio > 4/5) and (max-width:522px) {
+  .fingers .home-main { width:min(86%,315px) }
+  .fingers .menu-footer { justify-content:space-between; width:90%; gap:0 }
+  .fingers .menu-footer button .icon { display:none }
+}

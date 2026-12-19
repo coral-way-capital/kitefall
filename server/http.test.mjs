@@ -19,6 +19,7 @@ async function serve(t, opts = {}) {
   mkdirSync(distDir)
   writeFileSync(join(distDir, 'index.html'), page)
   if (opts.poster) writeFileSync(join(distDir, 'poster.webp'), poster)
+  for (const name of opts.publicFiles ?? []) writeFileSync(join(distDir, name), name)
   let time = startTime
   const app = createKiteServer({
     host: '127.0.0.1', port: 0, manual: true, clock: () => time,
@@ -83,11 +84,13 @@ test('only the bundled game, optional poster and health endpoint are served, wit
   assert.equal(full.headers.get('content-encoding'), 'gzip')
   assert.equal(full.headers.get('referrer-policy'), 'no-referrer')
   assert.equal(full.headers.get('x-dns-prefetch-control'), 'off')
+  assert.match(full.headers.get('cache-control'), /no-store/)
   const csp = full.headers.get('content-security-policy')
   const digest = createHash('sha256').update(moduleText.replaceAll('\r\n', '\n')).digest('base64')
   assert.equal(csp.match(/script-src [^;]+/)[0], "script-src 'sha256-" + digest + "'")
   assert.match(csp, /object-src 'none'/)
   assert.match(csp, /media-src 'self' data: blob:/)
+  assert.match(csp, /manifest-src 'self'; worker-src 'self' blob:/)
   assert.match(full.headers.get('content-type'), /text\/html/)
   const cached = await fetch(root + '/index.html', { headers: { 'If-None-Match': full.headers.get('etag') } })
   assert.equal(cached.status, 304)
@@ -106,6 +109,36 @@ test('only the bundled game, optional poster and health endpoint are served, wit
   assert.equal((await fetch(root, { method: 'POST' })).status, 405)
   const without = await serve(t)
   assert.equal((await fetch(without.root + '/poster.webp')).status, 404)
+})
+
+test('serves only the installation allowlist with scoped worker and revalidating assets', async t => {
+  const mobile = {
+    'manifest.webmanifest': 'application/manifest+json',
+    'kitefall-sw.js': 'text/javascript',
+    'apple-touch-icon.png': 'image/png', 'icon-192.png': 'image/png',
+    'icon-512.png': 'image/png', 'icon-maskable-512.png': 'image/png',
+  }
+  const { root } = await serve(t, { publicFiles: [...Object.keys(mobile), 'unknown.png', 'other.js'] })
+  const legacy = await serve(t)
+  for (const [file, mime] of Object.entries(mobile)) {
+    const url = root + '/' + file
+    const response = await fetch(url)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type').split(';')[0], mime)
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+    assert.equal(response.headers.get('service-worker-allowed'), null)
+    assert.equal(response.headers.get('cache-control'), 'no-cache, no-transform')
+    assert.equal(await response.text(), file)
+    const head = await fetch(url, { method: 'HEAD' })
+    assert.equal(head.headers.get('content-length'), String(file.length))
+    assert.equal(await head.text(), '')
+    const headers = { 'If-None-Match': response.headers.get('etag') }
+    assert.equal((await fetch(url, { headers })).status, 304)
+    assert.equal((await fetch(legacy.root + '/' + file)).status, 404)
+  }
+  for (const path of ['/unknown.png', '/other.js', '/nested/icon-192.png', '/worker.js']) {
+    assert.equal((await fetch(root + path)).status, 404)
+  }
 })
 
 test('websocket origins and Caddy client addresses are checked at upgrade', async t => {

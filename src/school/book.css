@@ -50,23 +50,6 @@
 #recipe { column-gap: 3px }
 #recipe .icon { width: 10px }
 #lesson-name { font-size: clamp(22px, 2vw, 33px) }
-#touch-right { grid-template-columns: repeat(4, 1fr) }
-#touch-right [data-hold=back] { order: 1 }
-#touch-right [data-hold=front] { order: 2 }
-#touch-right [data-hold=grab] { order: 3 }
-#touch-right [data-hold=boardOff], #touch-pass { order: 4 }
-#touch-right [data-hold=spinBack] { order: 5 }
-#touch-right [data-hold=spinFront] { order: 6 }
-#touch-right [data-hold=loop] { order: 7 }
-#touch-edge { order: 8 }
-#touch-right .spin-key { color: var(--teal); border-color: #87ffef77 }
-#touch-right .spin-key.held { color: var(--ink) }
-#game.touch #ride-guide { max-width: 35%; left: 47% }
-@media (max-width:1090px) and (min-aspect-ratio:4/5) {
-  #touch-right button { width: clamp(39px,5.85vw,61px); height: clamp(40px,5.6vw,59px) }
-  #game.touch #ride-guide { max-width: 32%; left: 46% }
-  #game.touch #tip { font-size: 11px }
-}
 @media (max-aspect-ratio:4/5) {
   #game[data-page=school] #world { height: 40% }
   #school { grid-template-rows: 40% max-content minmax(0,1fr) }
@@ -89,12 +72,6 @@
   #instruction { margin: 5px 0 9px; line-height: 1.35 }
   #pin-lesson { height: 23px; width: 23px }
   #practice { min-height: 34px }
-  #touch-right { grid-template-columns: repeat(3, 1fr) }
-  #touch-right button { width: clamp(39px, 11.9vw, 59px); height: clamp(38px, 10.6vw, 54px) }
-  #touch #touch-edge { width: 100%; grid-column: span 2 }
-  #game.touch #ride-guide { left: 50%; max-width: 88%; bottom: max(22%,calc(34vw + 30px + env(safe-area-inset-bottom))) }
-  #game.touch #window, #game.touch #speed { bottom: max(30%,calc(34vw + 98px + env(safe-area-inset-bottom))) }
-  #game.touch #air-stats { top: 39% }
 }
 @media (max-aspect-ratio:4/5) and (max-height: 630px) {
   #school { grid-template-rows: 36% max-content minmax(0,1fr) }
@@ -120,13 +97,6 @@
   #lesson-name { font-size: 19px }
   #recipe .icon { width: 8px }
   #tip kbd { font-size: 10px }
-  #game.touch #ride-guide { max-width: 31%; left: 45% }
-}
-@media (min-aspect-ratio:4/5) and (max-width:680px) {
-  #game.touch #ride-guide { left: 50%; max-width: 55%; bottom: 36% }
-  #game.touch #window, #game.touch #speed { display: none }
-  #game.touch #edge-charge { font-size: 10px }
-  #game.touch #tip { display: none }
 }
 @media (max-width:355px) {
   .school-panel .panel-top h2 { font-size: 16px }

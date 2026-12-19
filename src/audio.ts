@@ -46,8 +46,20 @@ export class Soundscape {
 
   start() {
     if (typeof window === 'undefined' || !window.AudioContext) return
-    if (!this.context) this.setup()
-    if (this.context?.state === 'suspended') void this.context.resume()
+    if (!this.enabled) return
+    try {
+      if (!this.context) this.setup()
+      const ctx = this.context
+      // Safari may leave a context interrupted after a call. Resume only
+      // from a user gesture and allow a later interaction to retry.
+      if (ctx && (ctx.state === 'suspended' || String(ctx.state) === 'interrupted')) {
+        void ctx.resume().catch(() => {})
+      }
+    } catch {
+      const ctx = this.context
+      this.context = undefined
+      if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {})
+    }
   }
 
   set(sound: boolean, music: boolean) {

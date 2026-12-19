@@ -77,16 +77,22 @@ export class CourseView {
   readonly group = new THREE.Group()
   private readonly posts: THREE.InstancedMesh
   private readonly pose = new THREE.Matrix4()
+  // The thirteen pairs of narrow pennants use most of the course artwork.
+  // Keep the full-length ribbons and the shared tube at full resolution.
+  private readonly flagScale = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? .75 : 1
+  private readonly jump = inflatable()
   private readonly markers = [start, ...gates].map((gate, i) => {
     const finish = i === gates.length
     const group = new THREE.Group()
     group.name = i === 0 ? 'Start line' : 'Gate ' + i
-    const banners = cloth(flagPrint(i, gate.jump, finish), 2, columns, rows)
+    const banners = cloth(flagPrint(i, gate.jump, finish, this.flagScale), 2, columns, rows)
     group.add(banners)
     const header = i === 0 || finish ? cloth(ribbonPrint(finish), 1, 20, 1) : null
     if (header) group.add(header)
-    const tube = gate.jump ? inflatable() : null
+    const tube = gate.jump ? this.jump.clone() : null
     if (tube) {
+      // Fade independently while sharing the cylinder and its printed map.
+      tube.material = this.jump.material.clone()
       tube.material.transparent = true
       group.add(tube)
     }

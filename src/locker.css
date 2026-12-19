@@ -121,3 +121,98 @@
   #panel .team-contact { margin-top:6px; gap:4px 12px }
   .team-credits > a > .icon { width:12px }
 }
+
+#kit-frame { display:none }
+.fingers #kit-frame {
+  display:block; position:absolute; pointer-events:none;
+  inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--rail);
+}
+/* Put the studio tools together on phones. The turntable remains a single,
+   uninterrupted drag surface, even in the full-length rider view. */
+#game.fingers[data-page=kit] {
+  --kit-pad: clamp(10px, 3.4vmin, 18px);
+  --kit-hit: clamp(40px, calc(6dvh + 20px), 46px);
+  --kit-bar: calc(var(--kit-hit) + var(--kit-pad));
+  --kit-y: calc(var(--safe-t) + var(--kit-pad) / 2);
+  background: linear-gradient(125deg,#0b2b46,#041327 80%);
+}
+.fingers #kit .kit-heading .square { --toolbar:var(--kit-hit); flex:none }
+.fingers #kit .kit-drag {
+  bottom:auto; top:var(--kit-y); gap:6px; height:var(--kit-hit);
+}
+.fingers #kit .kit-drag span { display:none }
+.fingers #kit .kit-drag button {
+  height:100%; padding:0 10px; font-size:12px; gap:5px;
+  touch-action:manipulation;
+}
+.fingers #kit .kit-swatches {
+  display:grid; grid-template-columns:repeat(8,1fr); width:100%; margin:0;
+}
+.fingers #kit .kit-swatches button {
+  width:100%; max-width:none; height:var(--kit-hit); border:0; aspect-ratio:auto;
+  border-radius:7px; background:transparent; touch-action:none;
+}
+.fingers #kit .kit-swatches button i {
+  width:min(75%,calc(var(--kit-hit) - 11px));
+}
+.fingers #kit .kit-swatches button[aria-pressed=true] i {
+  box-shadow:inset 1px 2px 0 #fff3, 0 0 0 2px var(--ink), 0 0 0 4px white;
+}
+.fingers #kit .kit-views {
+  border:0; padding:0; margin:0; gap:4px;
+}
+.fingers #kit .kit-views button {
+  height:var(--kit-hit); padding:0; font-size:clamp(11px,3vmin,14px);
+}
+.fingers #kit .kit-apply .primary {
+  min-height:var(--kit-hit); padding:8px;
+}
+@media (orientation:landscape) and (aspect-ratio > 1/1) {
+  #game.fingers[data-page=kit] { --rail:calc(var(--safe-l) + clamp(234px + 2 * var(--kit-pad),34vw,394px)) }
+  .fingers #kit .kit-panel {
+    padding:var(--kit-y) var(--kit-pad) calc(var(--safe-b) + var(--kit-pad) / 2)
+      calc(var(--safe-l) + var(--kit-pad));
+    gap:clamp(6px,2dvh,18px);
+  }
+  .fingers #kit .kit-heading span { display:none }
+  .fingers #kit .kit-drag {
+    left:calc(var(--safe-l) + var(--kit-pad) + var(--kit-hit) + 6px);
+    right:calc(100% - var(--rail) + var(--kit-pad));
+  }
+  .fingers #kit .kit-drag button { flex:auto; padding:0 5px; font-size:clamp(11px,1.4vw,13px) }
+  .fingers #kit .kit-center { display:grid; gap:clamp(5px,1.6dvh,15px) }
+  .fingers #kit #kit-title { font-size:clamp(34px,12dvh,71px); margin:0; justify-self:start }
+  .fingers #kit .kit-swatches { grid-template-columns:repeat(4,1fr) }
+}
+@media (orientation:landscape) and (max-height:315px) {
+  #game.fingers[data-page=kit] { --kit-hit:35px; --kit-pad:8px }
+  .fingers #kit .kit-center { gap:3px }
+  .fingers #kit #kit-title { font-size:29px }
+}
+@media (max-aspect-ratio:1/1) {
+  #game.fingers[data-page=kit] {
+    --shelf:calc(var(--safe-b) + clamp(214px,28dvh,267px));
+    --kit-hit:44px;
+  }
+  .fingers #kit-frame {
+    inset:calc(var(--kit-bar) + var(--safe-t)) var(--safe-r) var(--shelf) var(--safe-l);
+  }
+  .fingers #kit .kit-heading { left:calc(var(--safe-l) + var(--kit-pad)); top:var(--kit-y) }
+  .fingers #kit .kit-drag { left:auto; right:calc(var(--safe-r) + var(--kit-pad)) }
+  .fingers #kit .kit-panel {
+    padding:clamp(8px,1.5dvh,16px) max(4vw,calc(50vw - 242px))
+      calc(var(--safe-b) + clamp(8px,1.5dvh,16px));
+    gap:8px;
+  }
+  .fingers #kit .kit-center { row-gap:clamp(4px,1dvh,11px) }
+  .fingers #kit #kit-title { margin:0; font-size:clamp(32px,5.35dvh,54px) }
+}
+@media (max-width:384px) and (max-aspect-ratio:1/1) {
+  .fingers #kit .kit-heading span { display:none }
+}
+@media (max-height:550px) and (max-aspect-ratio:1/1) {
+  #game.fingers[data-page=kit] { --shelf:calc(181px + var(--safe-b)); --kit-hit:39px }
+  .fingers #kit .kit-center { row-gap:3px }
+  .fingers #kit #kit-title { font-size:28px }
+  .fingers #kit .kit-panel { padding-top:7px; padding-bottom:calc(var(--safe-b) + 7px); gap:6px }
+}

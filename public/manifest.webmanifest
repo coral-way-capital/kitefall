@@ -1,0 +1,22 @@
+{
+  "name": "Kitefall · Kiteboarding",
+  "short_name": "Kitefall",
+  "description": "Ride four kite spots, practice freestyle tricks and compete in big air, racing and online heats.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#061528",
+  "theme_color": "#06172b",
+  "categories": ["games", "sports"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "First ride", "url": "./?play=learn" },
+    { "name": "Play online", "url": "./?play=play" },
+    { "name": "Rankings", "url": "./?play=ranks" }
+  ]
+}

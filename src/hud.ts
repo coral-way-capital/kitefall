@@ -1,3 +1,5 @@
+import { firstRide, type FirstStep } from './school/first'
+import { TouchDeck } from './mobile/deck'
 import { icon } from './icons'
 import { formatTime, modes, number } from './catalog'
 import type { Device, Trick } from './catalog'
@@ -99,6 +101,7 @@ function hint(s: RideState, session: Session, device: Device, assist: boolean, g
   if (s.phase === 'air') {
     if (goal && s.unhooked === (goal.group === 'Freestyle')) return coach(s, goal, device)
     if (s.boardOff && s.vy < 0 && s.y < 8) return `Release ${key('boardOff')} to put the board on`
+    if (device === 'touch' && !s.unhooked && s.airTime < .66 && !s.loops && !s.loopProgress) return key('loop') + ' Tap now for a megaloop'
     if (s.unhooked) return s.vy < -2 ? 'Spot your landing' : `${key('pass')} Pass${join}${key('front')} S-bend${join}${key('back')} Roll`
     if (s.y < 5 && s.vy < 0) return assist ? 'Level out for landing' : 'Point the board downwind'
     if (s.loopProgress) return s.loopProgress < 0.55 ? 'Power stroke' : 'Kite climbing · prepare for the catch'
@@ -112,22 +115,30 @@ function hint(s: RideState, session: Session, device: Device, assist: boolean, g
     ? (s.unhooked ? 'Tap Hook' : 'Tap Unhook') : key('unhook') + (s.unhooked ? ' Hook in' : ' Unhook')
   if (s.unhooked) return `Hold ${key('edge')} to load, release for a raley`
   if (!assist) return `Hold ${key('edge')} and raise the kite ${key('kite')} before release`
+  if (device === 'touch' && !session.landed && session.elapsed < 22) return `Hold ${key('edge')} · Release at full power`
   if (!session.landed && session.elapsed < 22) return `Hold ${key('edge')} to load the edge, release to jump`
   if (device === 'touch') return 'Hold Edge, then release at full power'
   return `${key('steer')} Carve${join}${key('edge')} Jump${join}${key('unhook')} Unhook${join}${key('tack')} Turn`
 }
 
-const continueLesson = `<button data-do="practice-next" class="new-move" title="Practice another trick (Y)">Next trick ${icon('right')}</button>`
+function continueLesson(stage?: FirstStep) {
+  const next = stage ? firstRide[stage.index + 1]?.lesson.name || 'Free ride' : 'Next trick'
+  return `<button data-do="practice-next" class="new-move" title="Next (Y)">${next} ${icon('right')}</button>`
+}
 
 export class Instruments {
+  private readonly deck = new TouchDeck()
+  onLoad?: () => void
   private dial = el<HTMLCanvasElement>('dial').getContext('2d')!
   private stampUntil = 0
   private messageUntil = 0
   private message = ''
   private lastTrick = ''
   private learned = false
+  private stage?: FirstStep
 
-  start(session: Session, size: number, practice?: Trick) {
+  start(session: Session, size: number, practice?: Trick, stage?: FirstStep) {
+    this.stage = stage
     this.stampUntil = 0
     this.lastTrick = ''
     this.learned = false
@@ -137,7 +148,7 @@ export class Instruments {
     visible('training', Boolean(practice))
     visible('timer', session.mode !== 'free')
     visible('heat-marks', ['big', 'style'].includes(session.mode))
-    label('mode-name', practice ? 'Practice' : modes[session.mode].name)
+    label('mode-name', stage ? `First ride · ${stage.index+1}/${firstRide.length}` : practice ? 'Practice' : modes[session.mode].name)
     label('size-no', size + ' m²')
     this.message = session.mode === 'free' ? '' : modes[session.mode].description
     this.messageUntil = 4.5
@@ -156,7 +167,8 @@ export class Instruments {
     stamp.classList.toggle('crash', failed)
     const matched = practice && !failed && practice.match(event)
     if (matched) this.learned = true
-    const quality = matched ? 'Trick landed' : failed ? 'Wipeout' : event.quality + ' landing'
+    const completed = matched && this.stage?.index === firstRide.length - 1
+    const quality = completed ? 'First ride complete' : matched ? 'Trick landed' : failed ? 'Wipeout' : event.quality + ' landing'
     const stats = `${event.peak.toFixed(1)} m · ${event.airTime.toFixed(2)} s`
     const points = !failed && session.eligible(event) && session.mode !== 'cross'
       ? (session.mode === 'free' ? '+' : '') + number.format(event.points) + '  ·  ' : ''
@@ -164,7 +176,7 @@ export class Instruments {
       <small>${quality}</small><div class="stamp-name">${event.name}</div>
       <div class="stamp-score">${points}${stats}</div>
       ${note ? '<div class="stamp-note"></div>' : ''}
-      ${matched ? continueLesson : ''}`
+      ${matched ? continueLesson(this.stage) : ''}`
     if (note) stamp.querySelector('.stamp-note')!.textContent = note
     this.stampUntil = session.elapsed + (practice ? 4.5 : failed ? 2.6 : 3)
   }
@@ -179,9 +191,10 @@ export class Instruments {
     el('game').classList.toggle('touch', touch)
     el('game').classList.toggle('waterline', settings.camera === 'Waterline')
     visible('touch', touch)
-    visible('touch-off', !s.unhooked)
-    visible('touch-pass', s.unhooked)
-    label('touch-unhook', s.unhooked ? 'Hook' : 'Unhook')
+    if (touch) {
+      const guide = settings.hints && (!!practice || session.mode === 'free' && !session.landed && session.elapsed < 24)
+      if (this.deck.update(s, guide, practice)) this.onLoad?.()
+    }
     visible('replay-last', replay)
     label('score-total', cross ? race.cleared + '/' + race.count : number.format(session.score))
     visible('combo', !cross && s.combo > 1)
@@ -199,7 +212,7 @@ export class Instruments {
     label('wind-no', Math.round(s.wind) + ' kn')
     scale('speed-ticks', s.speed / 21)
     this.dial.canvas.hidden = touch && flying
-    drawWindow(this.dial, s)
+    if (!this.dial.canvas.hidden) drawWindow(this.dial, s)
     label('hook', s.unhooked ? 'Unhooked' : 'Hooked in')
     el('hook').classList.toggle('free', s.unhooked)
     visible('air-stats', flying)
@@ -208,7 +221,7 @@ export class Instruments {
     visible('trick', flying && !cross)
     visible('training', Boolean(practice) && !flying && !stamp)
     if (practice && !flying) {
-      html('training', `<b>${this.learned ? '✓ ' : ''}${practice.name}</b><span>${sequence(practice, device)}</span>${this.learned && !charging ? continueLesson : ''}`)
+      html('training', `<b>${this.learned ? '✓ ' : ''}${practice.name}</b><span>${sequence(practice, device)}</span>${this.learned && !charging ? continueLesson(this.stage) : ''}`)
     }
     if (session.mode !== 'free') {
       el('timer').classList.toggle('urgent', session.remaining < 15)
@@ -226,6 +239,10 @@ export class Instruments {
     const banner = session.elapsed < this.messageUntil && !stamp ? this.message : ''
     label('session-note', banner)
     let message = cross ? race.cue(s) : settings.hints ? hint(s, session, device, settings.assist, practice) : ''
+    if (this.stage && touch && s.phase === 'ride' && !charging && practice && !this.learned &&
+      s.unhooked === (practice.group === 'Freestyle') && settings.hints && settings.assist) {
+      message = this.stage.cue
+    }
     if (cross && settings.hints) {
       message = message.replace('Hold edge', 'Hold ' + caps('edge', device))
         .replace('Turn around', caps('tack', device) + ' Turn around')

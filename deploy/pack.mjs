@@ -18,7 +18,10 @@ function bundle(src,path) {
   mkdirSync(dirname(file),{recursive:true})
   copyFileSync(src,file)
 }
-for (const p of ['index.html','poster.webp']) bundle(join(build,p),'dist/'+p)
+for (const p of ['index.html','poster.webp','kitefall-sw.js','manifest.webmanifest',
+  'apple-touch-icon.png','icon-192.png','icon-512.png','icon-maskable-512.png']) {
+  bundle(join(build,p),'dist/'+p)
+}
 for (const f of ['arena','boards','index','play','game.bundle']) {
   const p = 'server/'+f+'.mjs'
   bundle(join(root,p),p)

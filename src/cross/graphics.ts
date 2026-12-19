@@ -47,8 +47,9 @@ function arrow(ctx: CanvasRenderingContext2D, x: number, y: number, rotation: nu
 }
 
 /** Both sides of a gate share one map, with inward-pointing arrows. */
-export function flagPrint(number: number, jump: boolean, finish: boolean) {
-  const ctx = canvas(384, 640)
+export function flagPrint(number: number, jump: boolean, finish: boolean, scale = 1) {
+  const ctx = canvas(384 * scale, 640 * scale)
+  ctx.scale(scale, scale)
   const fill = jump ? coral : lime
   for (let side = 0; side < 2; side++) {
     ctx.save()

@@ -80,11 +80,22 @@ function asset(bytes, mime, cache, gzip = false) {
 
 function serve(dist, trusted) {
   const page = asset(readFileSync(join(dist, 'index.html')), 'text/html; charset=utf-8', 'no-cache, no-transform', true)
-  let poster
-  try {
-    poster = asset(readFileSync(join(dist, 'poster.webp')), 'image/webp', 'public, max-age=3600')
-  } catch (err) {
-    if (err.code !== 'ENOENT') throw err
+  const files = new Map([['/', page], ['/index.html', page]])
+  // Older one-file builds can be served unchanged. No directory fallback or
+  // Service-Worker-Allowed header: the script's public directory is its scope.
+  for (const [file, mime] of [
+    ['poster.webp', 'image/webp'],
+    ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
+    ['kitefall-sw.js', 'text/javascript; charset=utf-8'],
+    ['apple-touch-icon.png', 'image/png'], ['icon-192.png', 'image/png'],
+    ['icon-512.png', 'image/png'], ['icon-maskable-512.png', 'image/png'],
+  ]) {
+    try {
+      const cache = file === 'poster.webp' ? 'public, max-age=3600' : 'no-cache, no-transform'
+      files.set('/' + file, asset(readFileSync(join(dist, file)), mime, cache))
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err
+    }
   }
   // The Vite single-file build contains its module directly in the HTML.
   // Hash the trusted build once, preserving whitespace as parsed by browsers.
@@ -98,7 +109,7 @@ function serve(dist, trusted) {
     "default-src 'none'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'self'",
     "form-action 'none'", "script-src " + (scripts.join(' ') || "'none'"), "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:", "img-src 'self' data: blob:", "media-src 'self' data: blob:",
-    "worker-src 'self' blob:", "connect-src 'self' " + sockets,
+    "manifest-src 'self'", "worker-src 'self' blob:", "connect-src 'self' " + sockets,
   ].join('; ')
   return (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -116,9 +127,10 @@ function serve(dist, trusted) {
       res.end('{"ok":true}')
       return
     }
-    const file = path === '/' || path === '/index.html' ? page : path === '/poster.webp' ? poster : null
+    const file = files.get(path)
     if (!file) return res.writeHead(404).end()
-    res.setHeader('Cache-Control', file.cache)
+    // Do not leave invite query strings in the browser's HTTP cache.
+    res.setHeader('Cache-Control', file === page && path !== req.url ? 'no-store, no-transform' : file.cache)
     res.setHeader('Content-Type', file.mime)
     res.setHeader('ETag', file.etag)
     if (file.gzip) res.setHeader('Vary', 'Accept-Encoding')

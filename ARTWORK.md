@@ -10,6 +10,8 @@ The jersey pairs the Coral Way Capital Double Echo with a two-line Archivo wordm
 
 The link preview and the gameplay trailer use the game's own title composition. The Progreso screenshot comes from a private multiplayer test. The Big Bay still and the gear gallery are frames from the gameplay trailer. The four-rider race in the trailer uses World Tour rivals. All ride cards draw from the recorded simulation on the player’s own device.
 
+The nine camera previews in `src/mobile/cameras.webp` are original in-game views in the order used by the camera selector. The phone screenshots and 25-second touch guide show gameplay at Progreso, Taíba Lagoon and Los Lances. The guide overlays instructions and touch indicators, with the KGB flight shown at half speed. Its sound comes from the game's Web Audio engine. The home-screen icons use the Kitefall mark. The phone QR encodes only the public game address.
+
 ## Final generation prompt
 
 ```text

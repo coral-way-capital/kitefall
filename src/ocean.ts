@@ -30,6 +30,9 @@ const spots = {
 
 const waveUniforms = waves.map(w => new THREE.Vector4(w.kx, w.kz, w.omega, w.amplitude))
 
+const segments = { low: 88, mobile: 120, high: 208 }
+type Detail = keyof typeof segments
+
 function seaGrid(segments: number) {
   const geometry = new THREE.PlaneGeometry(2, 2, segments, segments)
   const position = geometry.getAttribute('position')
@@ -69,7 +72,7 @@ export class Ocean {
   }
   private readonly water: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, detail: Detail = 'high') {
     const sky = new THREE.Mesh(
       // One row extends below the horizon to cover camera roll at wave crests.
       new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI * 12 / 23),
@@ -86,7 +89,7 @@ export class Ocean {
     sky.frustumCulled = false
     sky.name = 'Atmosphere'
     this.water = new THREE.Mesh(
-      seaGrid(208),
+      seaGrid(segments[detail]),
       new THREE.ShaderMaterial({
         defines: { WAVE_COUNT: waves.length },
         uniforms: this.uniforms,
@@ -97,10 +100,10 @@ export class Ocean {
     this.water.frustumCulled = false
     this.water.name = 'Ocean'
     scene.add(sky, this.water)
-    this.configure('lagoon', 'high')
+    this.configure('lagoon', detail)
   }
 
-  configure(spot: Spot, quality: 'low' | 'high') {
+  configure(spot: Spot, quality: Detail) {
     this.spot = spot
     const preset = spots[spot]
     const pitch = THREE.MathUtils.degToRad(preset.elevation)
@@ -117,17 +120,16 @@ export class Ocean {
     u.uStorm.value = Number(spot === 'cape')
     u.uGulf.value = Number(spot === 'progreso')
 
-    const segments = quality === 'high' ? 208 : 88
-    if (this.water.geometry.parameters.widthSegments !== segments) {
+    if (this.water.geometry.parameters.widthSegments !== segments[quality]) {
       this.water.geometry.dispose()
-      this.water.geometry = seaGrid(segments)
-      // Keep interpolation inside each mip on low; blending both mips adds
-      // substantial bandwidth cost on mobile and software WebGL.
-      const filter = quality === 'high' ? THREE.LinearMipmapLinearFilter : THREE.LinearMipmapNearestFilter
-      for (const map of [this.weatherMap, u.uRipples.value]) {
-        map.minFilter = filter
-        map.needsUpdate = true
-      }
+      this.water.geometry = seaGrid(segments[quality])
+    }
+    // Keep bilinear filtering within each mip on the lighter meshes.
+    const filter = quality === 'high' ? THREE.LinearMipmapLinearFilter : THREE.LinearMipmapNearestFilter
+    for (const map of [this.weatherMap, u.uRipples.value]) {
+      if (map.minFilter === filter) continue
+      map.minFilter = filter
+      map.needsUpdate = true
     }
   }
 

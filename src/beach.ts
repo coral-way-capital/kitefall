@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Spot } from './catalog'
 import type { Coast } from './coast'
 import type { RideState } from './sim'
-import { Batch, shoreMaterial } from './beach/batch'
+import { Batch, BeachView, shoreMaterial } from './beach/batch'
 import { lagoon } from './beach/lagoon'
 import { progreso, puerto } from './beach/progreso'
 import { cape, tarifa } from './beach/towns'
@@ -12,8 +12,9 @@ export class Beach {
   private pier?: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
   private spot?: Spot
   private origin = 0
+  private view?: BeachView
 
-  constructor(private readonly scene: THREE.Scene, private readonly coast: Coast) {
+  constructor(private readonly scene: THREE.Scene, private readonly coast: Coast, private readonly mobile = false) {
     this.mesh.name = 'Beach and landmarks'
     this.mesh.frustumCulled = false
     scene.add(this.mesh)
@@ -28,6 +29,7 @@ export class Beach {
     populate[spot](shapes)
     this.mesh.geometry.dispose()
     this.mesh.geometry = shapes.geometry()
+    if (this.mobile) this.view = new BeachView(this.mesh.geometry)
     this.mesh.material.uniforms.uSunset.value = Number(spot === 'sunset')
     if (this.scene.fog) this.mesh.material.uniforms.uHorizon.value.copy(this.scene.fog.color)
     if (spot === 'progreso' && !this.pier) {
@@ -40,8 +42,9 @@ export class Beach {
     if (this.pier) this.pier.visible = spot === 'progreso'
   }
 
-  update(s: RideState) {
+  update(s: RideState, camera: THREE.PerspectiveCamera) {
     this.mesh.position.z = this.coast.beachZ(0) - this.origin
+    this.view?.clip(this.mesh, camera, s.x)
     this.mesh.material.uniforms.uRiderX.value = s.x
     this.mesh.material.uniforms.uTime.value = s.time
     if (this.pier?.visible) {

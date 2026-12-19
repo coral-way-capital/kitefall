@@ -9,6 +9,7 @@ const { damp, clamp, smoothstep } = THREE.MathUtils
 
 export class FollowCamera {
   readonly camera = new THREE.PerspectiveCamera(64, 16 / 9, 0.06, 4000)
+  touchFraming = false
   private theta = 0
   private rise = 0
   private range = 0
@@ -262,11 +263,16 @@ export class FollowCamera {
     lens.rotateZ(this.roll)
     lens.updateMatrixWorld()
     lens.zoom = 1
+    // Shift the optical centre above the thumb controls without changing
+    // the rider's perspective or moving the lens closer to the water.
+    const lift = this.touchFraming && !this.orbit && !helmet
+      ? .058 * (1 - smoothstep(lens.aspect, .52, .9)) : 0
+    const headroom = 1 - 2 * lift / .91
     if (canopy) {
       const scale = Math.sqrt(size / 9)
       const extent = (center: THREE.Vector3, r: number) => {
         const p = this.focus.copy(center).applyMatrix4(lens.matrixWorldInverse)
-        return Math.max((Math.abs(p.x) + r) / lens.aspect, Math.abs(p.y) + r) / Math.max(.1, -p.z - r * .3)
+        return Math.max((Math.abs(p.x) + r) / lens.aspect, (Math.abs(p.y) + r) / headroom) / Math.max(.1, -p.z - r * .3)
       }
       let edge = rider.silhouette(extent)
       kiteAxes(s, this.look, this.right, this.point)
@@ -282,22 +288,24 @@ export class FollowCamera {
       // the wingtips and board. Zoom out immediately and ease back in.
       const extent = (subject: THREE.Vector3, radius: number) => {
         const p = this.point.copy(subject).applyMatrix4(lens.matrixWorldInverse)
-        return Math.max((Math.abs(p.x) + radius) / lens.aspect, Math.abs(p.y) + radius) / Math.max(0.1, -p.z)
+        return Math.max((Math.abs(p.x) + radius) / lens.aspect, (Math.abs(p.y) + radius) / headroom) / Math.max(0.1, -p.z)
       }
       const edge = Math.max(extent(rider.harness, 1.6) / 0.72, extent(this.sail, 3.7) / 0.92)
       const zoom = Math.min(1, Math.tan(lens.fov * Math.PI / 360) / edge)
       lens.zoom = this.wideZoom = Math.min(zoom, damp(this.wideZoom, zoom, 4, dt))
-    } else if (!this.orbit && (camera === 'Waterline' || !racing &&
-      (camera === 'Rail' || camera === 'Chase' || camera === 'Lines'))) {
+    } else if (!this.orbit && (camera === 'Waterline' || (!racing || this.touchFraming) &&
+      (camera === 'Rail' || camera === 'Chase' || camera === 'Lines' || camera === 'Wide'))) {
       // Allow for perspective when a released hand or foot moves toward
       // the lens. Ease back in only after the rider has made the catch.
       const edge = rider.silhouette((part, margin) => {
         const p = this.point.copy(part).applyMatrix4(lens.matrixWorldInverse)
-        return Math.max((Math.abs(p.x) + margin) / lens.aspect, Math.abs(p.y) + margin) / Math.max(.1, -p.z - margin * .33)
+        return Math.max((Math.abs(p.x) + margin) / lens.aspect, (Math.abs(p.y) + margin) / headroom) / Math.max(.1, -p.z - margin * .33)
       })
       const zoom = Math.min(1, .936 * Math.tan(lens.fov * Math.PI / 360) / edge)
       lens.zoom = this.actionZoom = Math.min(zoom, damp(this.actionZoom, zoom, 3.4, dt))
     }
-    lens.updateProjectionMatrix()
+    if (lift > 0) lens.setViewOffset(lens.aspect, 1, 0, lift, lens.aspect, 1)
+    else if (lens.view?.enabled) lens.clearViewOffset()
+    else lens.updateProjectionMatrix()
   }
 }

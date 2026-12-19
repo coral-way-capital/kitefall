@@ -1,0 +1,33 @@
+[data-do=camera] { touch-action: manipulation; -webkit-touch-callout: none }
+#game.fingers #panel:has(.camera-grid) {
+  padding:clamp(11px,3.2vmin,22px);
+  width:min(100%,680px,calc((100dvh - var(--safe-b) - var(--safe-t) - 132px) * 16 / 9 + 34px));
+  min-width:min(100%,294px);
+}
+#game #panel:has(.camera-grid) .panel-top { margin-bottom:12px }
+.camera-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,1.6vmin,11px) }
+.camera-view {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  position:relative; overflow:hidden; aspect-ratio:16/9;
+  background:#0a2743 url('./cameras.webp') no-repeat;
+  background-size:300% 300%; border-radius:8px;
+  box-shadow:0 0 0 1px #fff3;
+  padding:5px clamp(6px,1.65vmin,12px);
+  text-shadow:0 1px 4px #000b;
+  font-size:clamp(11px,2.8vmin,16px); font-weight:780;
+}
+.camera-view::before { content:''; position:absolute; inset:0; background:linear-gradient(transparent 30%,#000e20ef) }
+.camera-view > * { position:relative }
+.camera-view[aria-pressed=true] { color:var(--lime); box-shadow:0 0 0 2px var(--lime) }
+.camera-view .icon {
+  position:absolute; top:5px; right:5px; width:1.3em; height:1.3em;
+  color:var(--ink); padding:2px; border-radius:50%; background:var(--lime);
+}
+.camera-view:active { transform:scale(.97) }
+@media (min-height:650px) and (max-width:570px) {
+  .camera-view { font-size:clamp(11px,3.24vw,16px) }
+}
+@media (max-height:320px) {
+  #game #panel:has(.camera-grid) .panel-top { margin-bottom:7px }
+  #game #panel:has(.camera-grid) .square { --toolbar:32px }
+}

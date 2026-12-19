@@ -1,0 +1,198 @@
+/* The hands work in the two outside corners. One set of measurements
+   also places the coach, so larger buttons cannot cover a riding cue. */
+#game.touch {
+  --key-base: 13.1vmin;
+  --key: clamp(43px, var(--key-base), 68px);
+  --gutter: clamp(4px, 1.35vmin, 9px);
+  --rail: clamp(10px, 3.8vmin, 32px);
+  --left: max(var(--rail), calc(var(--safe-l) + 7px));
+  --right: max(var(--rail), calc(var(--safe-r) + 7px));
+  --foot: max(var(--rail), calc(var(--safe-b) + 6px));
+  --pilot: calc(var(--key) * 2.06);
+  --stack: calc(var(--foot) + 3 * var(--key) + 2 * var(--gutter));
+}
+#game.touch[data-buttons=compact] { --key-base: 11.3vmin; --key: clamp(42px, var(--key-base), 58px) }
+#game.touch[data-buttons=large] { --key-base: 15vmin; --key: clamp(47px, var(--key-base), 78px) }
+#touch { touch-action: none; pointer-events: none; -webkit-touch-callout: none }
+#touch-right, #touch-left {
+  position: absolute;
+  bottom: var(--foot);
+  display: grid;
+  grid-template-columns: repeat(3,var(--key));
+  gap: var(--gutter);
+  pointer-events: none;
+}
+#touch-right { right: var(--right) }
+#touch-left { left: var(--left); bottom: calc(var(--foot) + var(--pilot) + var(--gutter)); grid-template-columns: repeat(2,auto) }
+#touch #stick, #touch button {
+  display: flex;
+  position: relative;
+  pointer-events: auto;
+  touch-action: none;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(162deg,#123a50c4,#041729cf);
+  border: 1.4px solid #edfbff91;
+  border-radius: 50%;
+  box-shadow: inset 0 1px #ffffff21, inset 0 -2px #03142658, 0 2px 6px #00102526;
+}
+#touch button {
+  width: var(--key);
+  height: var(--key);
+  font: 785 clamp(11px,calc(var(--key) * .245),16px)/1 var(--body);
+  letter-spacing: -.025em;
+  text-shadow: 0 1px 3px #02122c91;
+  transition: none;
+}
+#touch-left button {
+  height: calc(var(--key) * .94);
+  width: calc(var(--key) * 1.22);
+  border-radius: 40px;
+  font-size: clamp(10px,calc(var(--key) * .227),15px);
+}
+#touch #stick {
+  position: absolute;
+  bottom: var(--foot);
+  left: calc(var(--left) + (var(--key) * 2.44 + var(--gutter) - var(--pilot)) / 2);
+  width: var(--pilot);
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side,#0619322b 32%,#031c3778 74%,#011328aa);
+  border-color: #e1f6ffa1;
+}
+#stick span {
+  position: relative;
+  z-index: 1;
+  border: 2px solid #fcffffeb;
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(150deg,#effbffc9,#a9d4e375);
+  box-shadow: 0 3px 7px #0315284a;
+  pointer-events: none;
+}
+#stick[data-direction] span { background: var(--teal); border-color: #edffff }
+#stick .axis {
+  position: absolute;
+  width: 7.3%;
+  height: 7.3%;
+  border-left: 2px solid;
+  border-top: 2px solid;
+  color: #f0ffffbd;
+  pointer-events: none;
+}
+.axis.n { top: 10%; rotate: 45deg }
+.axis.w { left: 10%; rotate: -45deg }
+.axis.e { right: 10%; rotate: 135deg }
+.axis.s { bottom: 10%; rotate: 225deg }
+#stick :is(.axis.cue) { color: var(--lime); scale: 1.65 }
+#touch-right .spin-key { color: #97fff0; border-color: #7af1debe; font-weight: 845; letter-spacing: .02em }
+#touch #touch-pass { color: var(--lime); border-color: var(--lime) }
+#touch-left button[data-alt] { border-color: #b2fff0cc; color: var(--teal) }
+#touch #touch-edge {
+  grid-column: span 2;
+  width: 100%;
+  text-transform: uppercase;
+  border-radius: 100px;
+  font-weight: 890;
+  letter-spacing: .055em;
+  font-size: clamp(13px, calc(var(--key) * .282), 19px);
+  background: var(--lime);
+  color: var(--ink);
+  border-color: #f6ffae;
+  text-shadow: none;
+}
+#touch.in-air #touch-edge { background: #092035a1; border-color: #ceddea72; color: #ecf6ffc4; box-shadow: none }
+#touch button:active { transform: none }
+#touch button.held, #touch-left button.held, #touch #touch-pass.held, #touch #touch-edge.ready {
+  background: #fbffff;
+  box-shadow: inset 0 -3px #c5eefa,0 0 0 2px #071c334f;
+  border-color: #fff;
+  color: var(--ink);
+  text-shadow: none;
+}
+#touch #touch-edge.charging:not(.ready) {
+  background: linear-gradient(90deg,var(--lime) var(--load),#9eb583dd var(--load));
+}
+#touch #touch-edge.faded { border-color: #ffa380; background: #ff915f }
+#touch .soon { border-color: var(--teal); box-shadow: 0 0 0 2px #60fddc55 }
+#touch button.cue::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid var(--lime);
+  animation: cue-in .7s ease-in-out infinite alternate;
+}
+#touch button.cue:not(#touch-edge):not(.held) { color: var(--ink); text-shadow: none; background: var(--lime) }
+@keyframes cue-in { from { opacity: .52 } to { opacity: 1 } }
+#game[data-hand=left] #touch-right { left: var(--left); right: auto }
+#game[data-hand=left] #touch-left { left: auto; right: var(--right) }
+#game[data-hand=left] #stick { left: auto; right: calc(var(--right) + (var(--key) * 2.44 + var(--gutter) - var(--pilot)) / 2) }
+#game[data-hand=left] #touch-edge { grid-column: 1 / 3; grid-row: 3 }
+#game[data-hand=left] #touch-right [data-hold=loop] { grid-column: 3; grid-row: 3 }
+
+#game.touch #ride-guide {
+  left: 50%; bottom: calc(var(--stack) + 11px);
+  max-width: calc(100% - var(--left) - var(--right));
+}
+#game.touch #tip { font-size: clamp(11px,2.94vmin,15px); padding: 6px 10px; line-height: 1.42 }
+#game.touch #edge-charge { margin-bottom: 3px }
+#game.touch :is(#speed,#window) { bottom: calc(var(--stack) + 60px) }
+#game.touch #hud { --gap: var(--rail) }
+#game.touch #speed { left: var(--left); font-size: 11px }
+#game.touch #window { right: var(--right) }
+#game.touch #dial { width: clamp(86px,23.75vmin,145px) }
+#game.touch #trick, #game.touch #result-stamp { bottom: auto; padding: 8px 11px }
+#game.touch .bottom-shade { height: 32% }
+#game.touch #hud .hud-bar { --toolbar: clamp(38px,10.4vmin,48px); gap: 5px }
+
+@media (aspect-ratio > 4/5) {
+  #game.touch { --pilot: calc(2.2 * var(--key)) }
+  #touch-left { bottom: var(--foot); left: calc(var(--left) + var(--pilot) + 1.55 * var(--gutter)); grid-template-columns: auto }
+  #game.touch #stick { left: var(--left); right: auto }
+  #game.touch[data-hand=left] #touch-left { left: auto; right: calc(var(--right) + var(--pilot) + 1.55 * var(--gutter)) }
+  #game.touch[data-hand=left] #stick { left: auto; right: var(--right) }
+  #game.touch #ride-guide {
+    max-width: min(35%,calc(100% - var(--left) - var(--right) - 7 * var(--key) - 5 * var(--gutter)));
+    bottom: var(--foot);
+    left: calc(50% + (var(--left) - var(--right)) / 2);
+  }
+  #game.touch #speed { bottom: calc(var(--foot) + var(--pilot) + 12px) }
+  #game.touch #window { bottom: calc(var(--stack) + 9px) }
+  #game.touch[data-hand=left] #speed { bottom: calc(var(--stack) + 12px) }
+  #game.touch[data-hand=left] #window { bottom: calc(var(--foot) + var(--pilot) + 9px) }
+  #game.touch #air-stats { top: 24% }
+  #game.touch #trick, #game.touch #result-stamp { top: 23%; max-width: 30% }
+}
+@media (max-aspect-ratio: 4/5) {
+  #game.touch #trick, #game.touch #result-stamp { max-width: 66%; top: max(19%,115px) }
+  #game.touch #air-stats { top: 35% }
+}
+@media (max-width: 680px) and (aspect-ratio > 4/5) {
+  #game.touch #ride-guide { max-width: max(158px,32%) }
+  #game.touch #tip { padding: 4px 6px; font-size: 10px }
+}
+@media (max-height: 640px) and (aspect-ratio > 4/5) {
+  #game.touch #trick, #game.touch #result-stamp { max-width: 30%; top: max(22%, 73px) }
+  #game.touch #air-stats { top: 18% }
+}
+@media (max-height: 460px), (max-width: 680px) and (aspect-ratio > 4/5) {
+  #game.touch:has(:is(#trick,#result-stamp):not([hidden])) :is(#window,#speed) { visibility: hidden }
+}
+@media (max-height: 373px) and (aspect-ratio > 4/5), (max-width: 680px) and (aspect-ratio > 4/5) {
+  #game.touch :is(#window,#speed) { display: none }
+}
+@media (max-aspect-ratio:4/5) and (max-height:650px) {
+  #game.touch #speed .ticks { display: none }
+  #game.touch :is(#speed,#window) { bottom: calc(var(--stack) + 50px) }
+}
+@media (max-aspect-ratio:4/5) and (max-height:550px) {
+  #game.touch :is(#window,#speed) { display: none }
+}
+@media (max-width: 540px) and (aspect-ratio > 4/5) {
+  #game.touch #ride-guide { bottom: calc(var(--stack) + 8px); max-width: 80% }
+}
+@media (max-height:330px) {
+  #game.touch #ride-guide { max-width: 31%; bottom: var(--foot) }
+  #game.touch #tip, #game.touch .stamp-note { display: none }
+}

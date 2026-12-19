@@ -1,6 +1,7 @@
 import type { CourseChoice, Cup, HeatMode, Leader, Period, OpenRoom, Room, Result, Player } from '../../server/protocol'
 import { gear, gearKeys, modes, number, spotKeys, spots } from '../catalog'
 import type { Gear } from '../catalog'
+import { qr } from '../mobile/phone'
 import { icon } from '../icons'
 import { button } from '../menu'
 import { kitLink } from '../partner'
@@ -42,7 +43,7 @@ export function header(cup: Cup | undefined, tab: Tab) {
 export function controls(profile: Profile) {
   return `<div class="net-profile">
     <label>Rider name
-      <input id="rider-name" type="text" maxlength="18" value="${safe(profile.name)}" spellcheck="false" autocomplete="off" autocorrect="off"/>
+      <input id="rider-name" type="text" enterkeyhint="done" maxlength="18" value="${safe(profile.name)}" spellcheck="false" autocomplete="off" autocorrect="off"/>
     </label>
     <div><span>Kit color</span>
       <div class="gear-select">${gearKeys.map(ink => `<button data-do="net-ink" data-ink="${ink}" aria-label="${ink}" title="${ink}" aria-pressed="${profile.gear === ink}">${swatch(ink)}</button>`).join('')}</div>
@@ -104,7 +105,7 @@ export function openRooms(rooms: OpenRoom[], max: number) {
 export function join(code: string, user: Profile) {
   return `<div class="invite-code">
     <label for="room-input">Six-character invite code</label>
-    <input type="text" id="room-input" placeholder="ABC234" value="${safe(code)}" autocapitalize="characters" maxlength="6" autocomplete="off" spellcheck="false" />
+    <input type="text" enterkeyhint="go" autocorrect="off" id="room-input" placeholder="ABC234" value="${safe(code)}" autocapitalize="characters" maxlength="6" autocomplete="off" spellcheck="false" />
     </div>${controls(user)}
     <div class="net-actions">${button('net-join','Join heat','right','primary')}</div>
     ${notice}`
@@ -148,7 +149,7 @@ function overall(room: Room, me: string) {
     </div>`
 }
 
-export function lobby(room: Room, me: string, max: number) {
+export function lobby(room: Room, me: string, max: number, showCode = false) {
   const isHost = me === room.host
   const n = room.players.filter(p => p.connected).length
   const solo = n === 1
@@ -161,8 +162,13 @@ export function lobby(room: Room, me: string, max: number) {
     ${tournament(room)}
     <div class="invite-strip">
       <div><small>Invite code</small><strong>${safe(room.code)}</strong></div>
-      ${button('net-copy','Copy invite','chain')}
+      <div class="invite-tools">
+        <button data-do="net-copy" aria-label="Copy invite" title="Copy invite" class="secondary">${icon('chain')}<span>Copy invite</span></button>
+        <button data-do="net-code" aria-expanded="${showCode}" title="Show room QR code" aria-label="Show room QR code" class="secondary">${icon('qr')}</button>
+        ${typeof navigator.share === 'function' ? `<button data-do="net-invite" class="primary" title="Share invite" aria-label="Share invite">${icon('shareNative')}</button>` : ''}
+      </div>
     </div>
+    ${showCode ? `<div id="lobby-code">${qr(room.code)}<span>Scan to join this room</span></div>` : ''}
     <div class="open-heading">Riders · ${n} / ${max}</div>
     ${room.players.map(player => lineupRow(player, room.host, me)).join('')}
     <div id="waiting" aria-live="polite"></div>

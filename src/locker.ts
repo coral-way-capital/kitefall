@@ -3,7 +3,7 @@ import { icon } from './icons'
 import { el } from './menu'
 import { kitLink } from './partner'
 import { onInkReady } from './brand/ink'
-import { GearStudio, type StudioView } from './studio'
+import { GearStudio, type StudioInsets, type StudioView } from './studio'
 import type { World } from './world'
 
 const views: [StudioView, string][] = [
@@ -18,14 +18,19 @@ export class Locker {
   private target = 0
   private elapsed = 0
   private next = 0
+  private sinceDraw = 0
+  private width = 0
+  private height = 0
+  private insets?: StudioInsets
   private view: StudioView = 'rider'
-  private drag?: { id:number; x:number }
+  private drag?: { id:number; x:number; width:number }
   chosen: Gear
 
   constructor(private world: World, private equipped: Gear, private motion: boolean) {
     this.chosen = equipped
     this.scene = new GearStudio(world.renderer)
-    el('kit').innerHTML = `<div class="kit-panel">
+    el('kit').innerHTML = `<div id="kit-frame" aria-hidden="true"></div>
+    <div class="kit-panel">
       <div class="kit-heading">
         <button data-do="close" class="square" title="Back to menu" aria-label="Back to menu">${icon('back')}</button>
         <span>Gear studio</span>
@@ -33,10 +38,10 @@ export class Locker {
       <div class="kit-center">
         <div class="eyebrow">Your kit · <span id="kit-number"></span> / ${String(gearKeys.length).padStart(2,'0')}</div>
         <h2 id="kit-title"></h2>
-        <div class="kit-swatches" aria-label="Kit color">
+        <div class="kit-swatches" role="group" aria-label="Kit color">
           ${gearKeys.map(k=>`<button data-do="kit-color" data-kit="${k}" title="${k}" aria-label="${k}" style="--color:${gear[k][0]}"><i></i></button>`).join('')}
         </div>
-        <div class="kit-views" aria-label="Studio view">
+        <div class="kit-views" role="group" aria-label="Studio view">
           ${views.map(([k,name])=>`<button data-do="kit-view" data-view="${k}">${name}</button>`).join('')}
         </div>
       </div>
@@ -50,8 +55,43 @@ export class Locker {
       <span>Drag to turn</span>
       ${kitLink()}
     </div>`
+    this.touchPreview()
     this.update()
     onInkReady(() => { this.next = 0 })
+  }
+
+  private touchPreview() {
+    const colors = el('kit').querySelector<HTMLElement>('.kit-swatches')!
+    const buttonAt = (event: PointerEvent | Touch) =>
+      document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLButtonElement>('#kit button')
+    // Slide across the palette to compare kits without lifting a finger.
+    let finger: number | undefined
+    colors.onpointerdown = event => {
+      if (!event.isPrimary || event.pointerType !== 'touch') return
+      const button = buttonAt(event)
+      if (!button?.dataset.kit) return
+      finger = event.pointerId
+      this.preview(button.dataset)
+    }
+    colors.onpointermove = event => {
+      if (event.pointerId !== finger) return
+      const button = buttonAt(event)
+      if (!button?.dataset.kit || button.dataset.kit === this.chosen) return
+      // Keep the original button from reclaiming the color on release.
+      colors.setPointerCapture(event.pointerId)
+      this.preview(button.dataset)
+    }
+    colors.onpointerup = colors.onpointercancel = () => { finger = undefined }
+    // A fast canvas swipe can suppress the browser's next compatibility
+    // click. Submit a tap ending on its original button exactly once.
+    for (const button of el('kit').querySelectorAll('button')) {
+      button.addEventListener('touchend', event => {
+        if (!event.cancelable || event.touches.length || event.changedTouches.length !== 1) return
+        if (buttonAt(event.changedTouches[0]) !== button) return
+        event.preventDefault()
+        button.click()
+      }, { passive: false })
+    }
   }
 
   private update() {
@@ -92,12 +132,14 @@ export class Locker {
   }
 
   start(event: PointerEvent) {
-    this.drag = { id:event.pointerId, x:event.clientX }
+    if (this.drag || !event.isPrimary || event.button !== 0) return
+    this.target = this.angle
+    this.drag = { id:event.pointerId, x:event.clientX, width:Math.max(1, this.world.canvas.clientWidth) }
     this.world.canvas.setPointerCapture(event.pointerId)
   }
   move(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return
-    this.target = this.angle += (event.clientX - this.drag.x) * 2 * Math.PI / this.world.canvas.clientWidth
+    this.target = this.angle += (event.clientX - this.drag.x) * 2 * Math.PI / this.drag.width
     this.drag.x = event.clientX
     this.next = 0
   }
@@ -108,15 +150,30 @@ export class Locker {
   draw(dt: number, force: boolean) {
     this.next -= dt
     this.elapsed += dt
-    if (!force && this.next > 0) return
+    this.sinceDraw += dt
+    if (!force && this.next > .00075) return
     if (this.angle !== this.target) {
       const gap = this.target - this.angle
-      this.angle = Math.abs(gap) < .002 ? this.target : this.angle + gap * (1 - Math.exp(-10 * dt))
+      this.angle = Math.abs(gap) < .002 ? this.target : this.angle + gap * (1 - Math.exp(-10 * this.sinceDraw))
     }
-    this.next = this.motion ? 1/36 : Infinity
+    this.sinceDraw = 0
+    // Turn immediately with a finger or a flip. Idle motion only needs 30 Hz.
+    this.next = !this.motion ? Infinity : this.angle !== this.target ? 0 : 1/30
     this.world.resize()
     const canvas = this.world.canvas
-    this.scene.draw(this.chosen, this.view, this.motion ? this.elapsed : 0, this.angle, canvas.clientWidth / canvas.clientHeight)
+    const { clientWidth: w, clientHeight: h } = canvas
+    if (!w || !h) return
+    if (force || w !== this.width || h !== this.height) {
+      this.width = w
+      this.height = h
+      const full = canvas.getBoundingClientRect()
+      const frame = el('kit-frame').getBoundingClientRect()
+      this.insets = frame.width && frame.height ? {
+        left: (frame.left - full.left) / full.width, right: (full.right - frame.right) / full.width,
+        top: (frame.top - full.top) / full.height, bottom: (full.bottom - frame.bottom) / full.height,
+      } : undefined
+    }
+    this.scene.draw(this.chosen, this.view, this.motion ? this.elapsed : 0, this.angle, w / h, this.insets)
   }
   dispose() {
     this.scene.dispose()

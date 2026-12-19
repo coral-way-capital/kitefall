@@ -110,6 +110,66 @@ export class Batch {
   }
 }
 
+/** Sort the index buffer once so the visible stretch of shoreline still
+ * takes one draw. The structures wrap in the vertex shader, so ordinary
+ * object frustum culling cannot reject offscreen buildings or palms. */
+export class BeachView {
+  private readonly frustum = new THREE.Frustum()
+  private readonly product = new THREE.Matrix4()
+  private readonly box = new THREE.Box3()
+  private readonly blocks: { center: number, bounds: THREE.Box3, start: number, end: number }[]
+
+  constructor(geometry: THREE.BufferGeometry) {
+    const width = 96
+    const blocks = new Map<number, typeof this.blocks[number]>()
+    const positions = geometry.getAttribute('position')
+    const pivots = geometry.getAttribute('pivot')
+    const indices = geometry.index!.array
+    const point = new THREE.Vector3()
+    for (let i = 0; i < positions.count; i++) {
+      const key = Math.round(pivots.getX(i) / width)
+      let block = blocks.get(key)
+      if (!block) {
+        block = { center: key * width, bounds: new THREE.Box3(), start: 0, end: 0 }
+        blocks.set(key, block)
+      }
+      block.bounds.expandByPoint(point.fromBufferAttribute(positions, i))
+    }
+    // Counting sort preserves every triangle's order within a block.
+    const blockOf = (i: number) => blocks.get(Math.round(pivots.getX(i) / width))!
+    for (const i of indices) blockOf(i).end++
+    let offset = 0
+    this.blocks = [...blocks.values()].sort((a, b) => a.center - b.center)
+    for (const block of this.blocks) {
+      block.start = offset
+      offset += block.end
+      block.end = block.start
+      // Allow for spinning turbine blades, flags and the distant fade into
+      // the sea. The largest rotor radius is 31 metres.
+      block.bounds.expandByVector(point.set(32, 32, 2))
+      block.bounds.min.y = Math.min(-5, block.bounds.min.y)
+    }
+    for (const i of indices.slice()) indices[blockOf(i).end++] = i
+  }
+
+  clip(mesh: THREE.Mesh, camera: THREE.PerspectiveCamera, x: number) {
+    this.frustum.setFromProjectionMatrix(this.product.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    let start = Infinity, end = 0
+    for (const block of this.blocks) {
+      const dx = Math.round((x - block.center) / period) * period
+      this.box.copy(block.bounds).translate(mesh.position)
+      this.box.min.x += dx
+      this.box.max.x += dx
+      // A block at the wrap seam is already fully submerged at 1148 m.
+      if (this.box.min.x > x + 1148 || this.box.max.x < x - 1148 || !this.frustum.intersectsBox(this.box)) continue
+      start = Math.min(start, block.start)
+      end = Math.max(end, block.end)
+    }
+    mesh.visible = end > start
+    if (mesh.visible) mesh.geometry.setDrawRange(start, end - start)
+  }
+}
+
 export function shoreMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide, vertexColors: true,

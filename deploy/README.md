@@ -13,14 +13,19 @@ npm test
 npm run test:server
 npm run test:browser
 npm run test:features
+npm run test:mobile
+npm run test:touch
+npm run test:share
+npm run test:install
 npm run test:transfer
 npm run test:audio
 npm run test:online
+MOBILE_PEER=1 npm run test:online
 npm run test:series
 npm run pack:server
 ```
 
-The last command prints the archive location and SHA-256 digest. The archive contains the standalone game, social preview, compiled judge, runtime modules, `ws` and deployment templates. A new directory is created under `.stage/` for each run. Verify the digest after copying the archive to the host.
+The last command prints the archive location and SHA-256 digest. The archive contains the standalone game, manifest, app icons, service worker, social preview, compiled judge, runtime modules, `ws` and deployment templates. A new directory is created under `.stage/` for each run. Verify the digest after copying the archive to the host.
 
 ## Install the service
 
@@ -53,6 +58,12 @@ KITEFALL_SMOKE_URL=https://example.org/kitefall/ KITEFALL_INVITE_URL=https://kit
 With a new hostname, players can bring solo records across via **Records → Transfer progress**. Keep the earlier site available so players can export local saves and withdraw shared replays from the browser profile that submitted them. For an independent deployment, update the public address in [links.ts](../src/online/links.ts), the canonical link and preview metadata in [index.html](../index.html) and the address tests in [kit.test.ts](../tests/kit.test.ts) and [features.mjs](../tests/features.mjs).
 
 See [server configuration](../server/README.md) for address sharing, trusted proxies, replay storage, SQLite and content security policy. Disable CDN HTML rewriting on the game path. Never put a rider’s private profile or seat token into an invite or log.
+
+## Phone installation and offline play
+
+Serve the contents of `dist/` as one release over HTTPS. The generated `kitefall-sw.js` is scoped to the directory of the game. Serve it as JavaScript and `manifest.webmanifest` as `application/manifest+json`. Verify the four PNGs named in `dist/` at every public path. Keep HTTP validators, `no-cache` and `no-transform` for these files and the game. Rewriting the HTML or returning a mixture of releases can break offline installation.
+
+With a fresh browser profile, open Settings and look for **Solo play ready offline**. Check that `?play=learn` and `?trick=mega` work after disconnecting. Reconnect to check a private room. The service worker caches only the six files needed for solo play. It sends no game credentials and stores no invitation URLs or rankings. A page already on the water can finish its ride during an update. Settings on the home menu offers a reload when a newer build finishes installing.
 
 ## Upgrade and rollback
 

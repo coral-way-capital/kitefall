@@ -6,6 +6,7 @@ import { Twintip } from './rider/equipment'
 import { Simulation, type RideState } from './sim'
 
 export type StudioView = 'rider' | 'jersey' | 'air' | 'kite' | 'board'
+export interface StudioInsets { left: number; top: number; right: number; bottom: number }
 
 // A seamless cyclorama behind the product. All shading is in linear space.
 const background = /* glsl */ `
@@ -112,7 +113,7 @@ export class GearStudio {
       new THREE.HemisphereLight(0xc9e5ff, 0x486485, 1.45))
   }
 
-  draw(gear: Gear, view: StudioView, time: number, yaw: number, aspect: number) {
+  draw(gear: Gear, view: StudioView, time: number, yaw: number, aspect: number, insets?: StudioInsets) {
     if (gear !== this.color) {
       this.color = gear
       const [primary] = kits[gear]
@@ -121,8 +122,12 @@ export class GearStudio {
       this.board.setColor(primary)
       this.kite.setStyle(gear)
     }
-    this.aspect.value = this.lens.aspect = Math.max(.1, aspect)
-    const ratio = this.lens.aspect
+    // Frame the product inside the usable portion of the phone. The backdrop
+    // continues under the navigation row, rounded corners and camera cutout.
+    this.aspect.value = Math.max(.1, aspect)
+    const width = insets ? Math.max(.1, 1 - insets.left - insets.right) : 1
+    const height = insets ? Math.max(.1, 1 - insets.top - insets.bottom) : 1
+    const ratio = this.lens.aspect = this.aspect.value * width / height
     const tall = THREE.MathUtils.smoothstep(1.27 - ratio, 0, .76)
     const float = Math.sin(time * 1.67)
     const sway = Math.sin(time * .92)
@@ -211,7 +216,12 @@ export class GearStudio {
       rig.updateMatrixWorld()
       for (const point of this.outline) this.fit(this.point.copy(point).applyMatrix4(rig.matrixWorld), .12)
     }
-    this.lens.updateProjectionMatrix()
+    if (insets) {
+      this.lens.zoom *= height
+      const x = (insets.right - insets.left) * aspect / 2
+      this.lens.setViewOffset(aspect, 1, x, (insets.bottom - insets.top) / 2, aspect, 1)
+    } else if (this.lens.view?.enabled) this.lens.clearViewOffset()
+    else this.lens.updateProjectionMatrix()
     this.key.position.set(Math.sin(angle + .67), 1.04, Math.cos(angle + .67))
     this.rim.position.set(Math.sin(angle - 2.41), .76, Math.cos(angle - 2.41))
     this.fill.position.set(Math.sin(angle - .73), .25, Math.cos(angle - .73))
