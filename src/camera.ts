@@ -3,6 +3,7 @@ import type { CameraName } from './catalog'
 import type { RideState } from './sim'
 import type { Rider } from './rider'
 import type { Ocean } from './ocean'
+import { kiteAxes, lineLength } from './kite'
 
 const { damp, clamp, smoothstep } = THREE.MathUtils
 
@@ -23,6 +24,8 @@ export class FollowCamera {
   private readonly focus = new THREE.Vector3()
   private readonly point = new THREE.Vector3()
   private wideZoom = 1
+  private actionZoom = 1
+  private wingSide = 1
   private userYaw = 0
   private userPitch = 0
   private userZoom = 1
@@ -94,9 +97,9 @@ export class FollowCamera {
       fov = 58 + portrait * 9
     } else if (camera === 'Rail') {
       yaw = Math.PI + 0.57 * forward + 0.33 * Math.sin(t * 0.55) - 0.22 * groundYaw
-      distance = 3.85 + 0.4 * air + portrait * 0.55
+      distance = 3.85 + 0.4 * air + portrait * (.55 + .38 * air) + .51 * s.superman
       rise = 0.67 + 0.27 * air + 0.17 * Math.sin(t * 0.89)
-      tilt = 0.07 - 0.055 * air
+      tilt = 0.07 - 0.055 * air - .12 * s.superman
       shift = -forward * 0.28
       fov = 51 + 4 * portrait
     } else if (camera === 'Helmet') {
@@ -109,8 +112,21 @@ export class FollowCamera {
     } else if (camera === 'Lines') {
       fov = 51 + portrait * 22
       distance = 4.6
+    } else if (camera === 'Wingtip') {
+      fov = 48 + portrait * 19
+      distance = 14
+    } else if (camera === 'Drone') {
+      // A moving, slightly offset crane keeps the riders ahead in frame
+      // and shows the gates and wake when the pack is abreast.
+      const drift = motion && !racing ? Math.sin(t * .23) * .32 : 0
+      yaw = s.tack * (racing ? Math.PI * .5 : 1.22) - groundYaw * (racing ? .32 : .69) + drift
+      distance = (racing ? 16.5 : 12.8) + portrait * 7 + 2.8 * air
+      rise = (racing ? 10.4 : 7.8) + 1.2 * portrait - Math.min(s.y * .31, 4.3)
+      tilt = (racing ? -.41 : -.39) + .17 * air
+      shift = 0
+      fov = 56 + portrait * 12
     }
-    if (racing && camera !== 'Rail' && camera !== 'Lines') {
+    if (racing && (camera === 'Chase' || camera === 'Wide' || camera === 'Helmet')) {
       // Gate directions are relative to the course, even as a jump pulls
       // the rider downwind. Pan with carves, then return to the course axis.
       yaw = Math.PI * 0.5 * s.tack - groundYaw * (1 - air) * 0.33
@@ -141,7 +157,19 @@ export class FollowCamera {
     const helmet = camera === 'Helmet' && !this.orbit
     rider.setHelmet(helmet)
     lens.up.set(0, 1, 0)
-    if (camera === 'Lines' && !this.orbit) {
+    if (camera === 'Wingtip' && !this.orbit) {
+      // Offset the lens from the wingtip by the radius of the inflated
+      // frame. Stay on the same wing when the rider switches tack.
+      if (fresh) this.wingSide = s.tack
+      kiteAxes(s, this.look, this.right, this.point)
+      const scale = Math.sqrt(size / 9)
+      lens.up.set(0, .81, 1).normalize()
+      lens.position.copy(rider.harness).addScaledVector(this.look, lineLength(size) - .12 * scale)
+        .addScaledVector(this.right, this.wingSide * (3.91 - portrait * .52) * scale)
+        .addScaledVector(this.point, -1.17 * scale)
+      this.target.copy(rider.harness)
+      this.target.y -= .09
+    } else if (camera === 'Lines' && !this.orbit) {
       // A stabilized action camera just to one side of the front lines.
       // A downwind component keeps the horizon stable as the kite reaches 12.
       lens.up.set(0, 0.82, 1).normalize()
@@ -151,10 +179,12 @@ export class FollowCamera {
         .addScaledVector(this.right, 0.35)
       this.target.copy(rider.harness)
       this.target.y -= 0.10
+      if (portrait > 0) this.target.lerp(rider.board, portrait * .18 * s.superman)
     } else if (helmet) {
-      const inverted = (1 - Math.cos(s.roll)) * 0.5
+      const inverted = Math.max((1 - Math.cos(s.roll)) * .5, s.deadman ?? 0, s.superman ?? 0)
       let offset = 0.149 + 0.54 * inverted
-      const swing = Math.max(s.unhooked ? smoothstep(s.y, 0, 0.88) : 0, smoothstep(inverted, 0.02, 0.26))
+      const swing = Math.max(s.unhooked ? smoothstep(s.y, 0, .88) : 0, smoothstep(inverted, .02, .26),
+        smoothstep(1 - Math.cos(s.spinYaw ?? 0), .15, .83))
       if (swing > 0) {
         // The horizon stays upright through handle passes and inverted
         // raleys. Keep the lens in front of gear crossing the eye line.
@@ -204,6 +234,16 @@ export class FollowCamera {
       const edge = Math.max(extent(rider.harness, 1.6) / 0.72, extent(this.sail, 3.7) / 0.92)
       const zoom = Math.min(1, Math.tan(lens.fov * Math.PI / 360) / edge)
       lens.zoom = this.wideZoom = Math.min(zoom, damp(this.wideZoom, zoom, 4, dt))
+    } else if (!this.orbit && !racing && (camera === 'Rail' || camera === 'Chase' || camera === 'Lines')) {
+      // Protect the full length of a tossed deck, especially when it swings
+      // toward the lens on portrait screens. Ease back only after the catch.
+      const extent = (part: THREE.Vector3, margin: number) => {
+        const p = this.point.copy(part).applyMatrix4(lens.matrixWorldInverse)
+        return Math.max((Math.abs(p.x) + margin) / lens.aspect, Math.abs(p.y) + margin) / Math.max(.1, -p.z)
+      }
+      const edge = Math.max(extent(rider.head, .17), extent(rider.tip, .16), extent(rider.tail, .16))
+      const zoom = Math.min(1, .936 * Math.tan(lens.fov * Math.PI / 360) / edge)
+      lens.zoom = this.actionZoom = Math.min(zoom, damp(this.actionZoom, zoom, 3.4, dt))
     }
     lens.updateProjectionMatrix()
   }

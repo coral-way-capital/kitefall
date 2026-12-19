@@ -16,6 +16,11 @@ const spots = {
     horizon: 0xb2d8ef, lowSky: 0x398ecd, zenith: 0x072f67,
     deep: 0x072e50, shallow: 0x067b90,
   },
+  progreso: {
+    azimuth: 15, elevation: 29,
+    horizon: 0xbbebf7, lowSky: 0x389feb, zenith: 0x084a9a,
+    deep: 0x047b87, shallow: 0x59e5b9,
+  },
   sunset: {
     azimuth: 20, elevation: 6.3,
     horizon: 0xffb773, lowSky: 0x976d88, zenith: 0x112654,
@@ -60,6 +65,7 @@ export class Ocean {
     uWind: { value: 24 },
     uTwilight: { value: 0 },
     uStorm: { value: 0 },
+    uGulf: { value: 0 },
   }
   private readonly water: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
 
@@ -109,6 +115,7 @@ export class Ocean {
     u.uSwell.value = swell[spot]
     u.uTwilight.value = Number(spot === 'sunset')
     u.uStorm.value = Number(spot === 'cape')
+    u.uGulf.value = Number(spot === 'progreso')
 
     const segments = quality === 'high' ? 208 : 88
     if (this.water.geometry.parameters.widthSegments !== segments) {

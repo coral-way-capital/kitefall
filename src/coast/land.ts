@@ -45,6 +45,10 @@ function promontory(x: number) {
 function terrain(x: number, depth: number, spot: Spot) {
   if (depth <= 16) return depth * 2.2 / 16
   if (depth <= 32) return 2.2
+  if (spot === 'progreso') {
+    const dunes = 2.2 + 1.3 * field(x, depth, 24) + 0.7 * field(x, depth, 72)
+    return 2.2 + smooth(40, 98, depth) * dunes
+  }
   const t = x * Math.PI * 2 / period
   const face = promontory(x + 0.34 * depth)
   const wide = field(x, depth + 457, 9)
@@ -102,8 +106,10 @@ export class Shore {
   constructor(spot: Spot) {
     for (let i = 0; i <= columns; i++) {
       const x = i * spacing - period / 2
-      this.waterline[i] = -271 + 26 * field(x, 985, 6) + 12 * field(x, 38, 17)
-        + 5 * field(x, 47, 39) + 69 * promontory(x)
+      this.waterline[i] = spot === 'progreso'
+        ? -184 + 6 * field(x, 985, 6) + 4 * field(x, 38, 17) + 2 * field(x, 47, 39)
+        : -271 + 26 * field(x, 985, 6) + 12 * field(x, 38, 17)
+          + 5 * field(x, 47, 39) + 69 * promontory(x)
       shoreRows.forEach((d, j) => {
         this.ground[i * shoreRows.length + j] = terrain(x, d, spot)
       })

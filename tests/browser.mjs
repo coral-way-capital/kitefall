@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 
 // Exercise the actual bundled game without a network or an internal debug API.
 // Control only the browser's frame clock and Gamepad API for repeatable timings.
-const file = new URL('../dist/index.html', import.meta.url)
+const file = new URL('../' + (process.env.DIST_DIR || 'dist') + '/index.html', import.meta.url)
 assert.ok(existsSync(file), 'Run npm run build before this test.')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
@@ -137,6 +137,10 @@ try {
   await page.keyboard.press('f')
   await advance(1600)
   assert.match(await read('result-stamp'), /Trick landed.*KGB/s)
+  assert.ok(await page.isVisible('#result-stamp .new-move'))
+  await action('practice-next')
+  await advance(1000)
+  assert.doesNotMatch(await read('training'), /KGB$/)
   console.log('Full heat, overtime, offline persistence and guided handle pass passed')
   await page.keyboard.press('Escape')
   await action('home')

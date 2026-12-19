@@ -1,9 +1,30 @@
 import './style.css'
 import './instruments.css'
 import './responsive.css'
+import './front.css'
+import './locker.css'
+import { Locker } from './locker'
+import { diagnosis } from './school/analysis'
+import { Book } from './school/book'
+import { editShot } from './director'
+import './online/desk.css'
+import './online/display.css'
+import './school/book.css'
+import './tour/tour.css'
+import { Postcard } from './tour/post'
+import { Circuit, goalText, Passport, series } from './tour/circuit'
+import { tourPanel, tourResults } from './tour/menu'
+import { VerifiedRival, viewRecording } from './online/ghost'
+import type { RankedReplay } from '../server/protocol'
+import { scoreText, titleFor } from './online/cards'
+import { Desk } from './online/desk'
+import { Field } from './online/display'
+import { mergeRecords } from './online/run'
+import type { Run } from './online/run'
+import { partnerPanel } from './partner'
 import { Soundscape } from './audio'
 import { Recording, savePhoto, videoType } from './capture'
-import { cameras, spots, tricks } from './catalog'
+import { cameras, modes, spots, tricks } from './catalog'
 import type { CameraName, Device, Mode, Trick } from './catalog'
 import { Controls } from './controls'
 import { demonstrate, fps, frameOf, isLanding, Recorder, step } from './film'
@@ -11,22 +32,23 @@ import type { Clip } from './film'
 import { Instruments, showDemo } from './hud'
 import { icon, installIcons } from './icons'
 import {
-  controlsPanel, createMenu, cycleSetting, el, highlight, label, panel, pausePanel, recordsPanel,
+  button, controlsPanel, createMenu, cycleSetting, el, highlight, label, panel, pausePanel, recordsPanel,
   refreshOptions, resultsPanel, savePanel, settingsPanel, spotPanel, toast, visible,
 } from './menu'
-import { cycleMode, loadRecords, loadSettings, saveSettings, Session } from './session'
-import type { Settings } from './session'
+import { cycleMode, loadRecords, loadSettings, saveRecords, saveSettings, Session } from './session'
+import type { MenuMode, Settings } from './session'
 import { Simulation } from './sim'
 import { World } from './world'
 
-type Page = 'home' | 'ride' | 'school' | 'replay'
-type Dialog = 'pause' | 'settings' | 'results' | 'controls' | 'spot' | 'records' | 'save' | 'error'
+type Page = 'kit' | 'home' | 'ride' | 'school' | 'replay'
+type Dialog = 'card' | 'pause' | 'settings' | 'results' | 'controls' | 'spot' | 'records' | 'save' | 'error' | 'online' | 'sponsor' | 'tour'
 type Location = { page: Page; dialogs: Dialog[] }
 
 installIcons()
 createMenu()
 const settings = loadSettings()
 const records = loadRecords()
+const book = new Book(records,selectLesson)
 const hud = new Instruments()
 const controls = new Controls(el('touch'))
 const audio = new Soundscape()
@@ -35,7 +57,7 @@ const canvas = el<HTMLCanvasElement>('world')
 const seek = el<HTMLInputElement>('film-seek')
 const lessonSeek = el<HTMLInputElement>('demo-seek')
 
-let selectedMode: Mode = 'free'
+let selectedMode: MenuMode = 'free'
 let page: Page = 'home'
 let dialogs: Dialog[] = []
 let returnTo: Location = { page: 'home', dialogs: [] }
@@ -49,6 +71,8 @@ let lesson = tricks[0]
 let clip: Clip
 let clipPosition = 0
 let clipSpeed = 0.5
+let director = false
+let cut = -1
 let playing = true
 let clipCamera: CameraName = 'Chase'
 let cleanScreen = false
@@ -58,6 +82,83 @@ let lastTime = performance.now()
 let finishDelay = 0
 let inputDevice = controls.device
 let lost = false
+let practiceSpeed = 1
+let locker: Locker | undefined
+const passport = new Passport()
+const card = new Postcard()
+let eventStop = series[Math.max(0, passport.next)]
+let circuit: Circuit | undefined
+let tourGain = 0
+let duel: RankedReplay | undefined
+let broadcast: ReturnType<typeof viewRecording> | undefined
+const field = new Field()
+const desk = new Desk({
+  visible: () => dialogs.at(-1) === 'online',
+  surface: () => {
+    if (!desk.heat) {
+      page = 'home'
+      practice = undefined
+      field.reset()
+      if (world) world.rivals = []
+    }
+    dialogs = ['online']
+    audio.update(null)
+    refreshView()
+  },
+  begin: heat => beginCompetition(heat.run, true),
+  rebuild(run) {
+    sim = run.sim
+    session = run.session
+    recorder = run.camera!
+    hud.start(session, sim.options.kiteSize)
+    world.camera.reset()
+    dirty = true
+  },
+  complete(heat) {
+    const mine = desk.results?.find(r => r.id === desk.me)
+    if (mine && !mine.dnf && Math.abs(heat.run.session.score - mine.score) <= .01) {
+      mergeRecords(records, heat.run)
+      saveRecords(records)
+    }
+    field.reset()
+    world.rivals = []
+    controls.release()
+    audio.podium(mine?.place || 4)
+  },
+  replay: () => openReplay(true),
+  view: (tape, race) => {
+    if (race) {
+      startCircuit(tape)
+    } else openRun(tape)
+  },
+  course: () => ensureWorld() ? world.course : undefined,
+  exit: () => home(),
+}, settings.gear, settings.spot)
+
+function beginCompetition(run: Run, online: boolean) {
+  practice = undefined
+  finishDelay = 0
+  cleanScreen = false
+  sim = run.sim
+  session = run.session
+  recorder = run.camera!
+  page = 'ride'
+  dialogs = []
+  select(session.mode)
+  field.begin(online)
+  hud.start(session, sim.options.kiteSize)
+  refreshView()
+}
+
+function rideSettings(): Settings {
+  if (page === 'school' && returnTo.dialogs.includes('tour')) return { ...settings, spot:eventStop.spot }
+  if (broadcast) return { ...settings, spot:broadcast.tape.spot, gear:broadcast.tape.gear, kiteSize:0, ghost:false }
+  if (circuit) return { ...settings, spot:circuit.choice.spot, assist:true, kiteSize:0, ghost:false }
+  if (desk.heat) return {
+    ...settings, spot: desk.heat.room.spot, gear: desk.gear, assist: true, kiteSize: 0, ghost: false,
+  }
+  return settings
+}
 
 function ensureWorld() {
   if (world && !lost) return true
@@ -78,7 +179,8 @@ function setSound() {
 }
 
 function refreshView() {
-  if (page !== 'ride') sim?.cancelCharge()
+  audio.competition(page === 'ride' && (desk.active || !!circuit && !circuit.results.length))
+  if (page !== 'ride') { sim?.cancelCharge(); visible('count-in', false) }
   controls.release()
   cleanScreen = false
   accumulated = 0
@@ -86,38 +188,76 @@ function refreshView() {
   el('game').dataset.page = page
   el('game').classList.toggle('touch', page === 'ride' && controls.device === 'touch')
   visible('home', page === 'home')
+  visible('kit', page === 'kit')
   visible('hud', page === 'ride')
   visible('replay', page === 'replay')
   visible('school', page === 'school')
   visible('touch', page === 'ride' && controls.device === 'touch')
-  if (page !== 'home') {
-    const place = spots[settings.spot]
-    const size = page === 'school' ? place.size : settings.kiteSize || place.size
-    world.configure(settings.spot, settings.quality, size, settings.gear)
-    world.course.visible = page !== 'school' && session?.mode === 'cross'
-    world.showGhost = page === 'ride' && settings.ghost
+  if (page !== 'home' && page !== 'kit') {
+    const current = rideSettings()
+    const place = spots[current.spot]
+    const size = page === 'school' ? place.size : current.kiteSize || place.size
+    world.configure(current.spot, settings.quality, size, current.gear)
+    if (page !== 'ride') world.rivals = []
+    world.competition = page === 'ride' && !!(desk.active || circuit)
+    world.course.visible = page !== 'school' && (broadcast ? broadcast.tape.mode === 'cross' : session?.mode === 'cross')
+    world.showGhost = page === 'ride' && current.ghost
     world.camera.reset()
     dirty = true
   }
+  visible('practice-speed', page === 'ride' && !!practice)
   renderDialog()
   lastTime = performance.now()
 }
 
+function previewCard(next = false) {
+  const mine = desk.results?.find(r=>r.id===desk.me) || circuit?.results.find(r=>r.id===circuit!.me)
+  const event = circuit?.event?.name || (circuit ? 'Replay challenge' :
+    desk.room?.series ? titleFor(desk.room) : desk.results ? 'Ranked heat' : modes[session.mode].name)
+  void card.preview(world,recorder,{
+    event, mode:session.mode, spot:rideSettings().spot, place:mine?.place,
+    score:mine?.score ?? session.score, peak:mine?.peak ?? session.peak,
+    best:mine?.best ?? session.best?.name ?? '', penalty:mine?.penalty ?? world.course.penalty,
+    cleared:mine ? mine.passed - mine.penalty / 5 : world.course.cleared,
+  },next)
+}
+
 function renderDialog() {
   const dialog = dialogs.at(-1)
-  for (const id of ['home', 'hud', 'touch', 'replay', 'school']) el(id).inert = Boolean(dialog)
+  if (dialog !== 'card') card.clear()
+  for (const id of ['home', 'kit', 'hud', 'touch', 'replay', 'school']) el(id).inert = Boolean(dialog)
   visible('overlay', Boolean(dialog))
   if (!dialog) {
     el('panel').replaceChildren()
     return
   }
-  if (dialog === 'settings') settingsPanel(settings, page === 'home')
+  if (dialog === 'online') desk.draw()
+  if (dialog === 'card') previewCard()
+  if (dialog === 'sponsor') partnerPanel()
+  if (dialog === 'tour') tourPanel(passport,eventStop)
+  if (dialog === 'settings') settingsPanel(settings, page === 'home', !!circuit)
   if (dialog === 'controls') controlsPanel(device)
   if (dialog === 'spot') spotPanel(settings.spot, settings.kiteSize)
   if (dialog === 'records') recordsPanel(records, tricks.length)
-  if (dialog === 'save') savePanel(videoType(), clipSpeed, clip.frames.length / fps / clipSpeed)
-  if (dialog === 'pause') pausePanel(session, !!recorder.last)
-  if (dialog === 'results') resultsPanel(session, !!recorder.last, world.course)
+  if (dialog === 'save') {
+    const seconds = director ? clip.frames.reduce((total, _, i) => total + 1 / fps / editShot(clip, i).speed, 0) :
+      clip.frames.length / fps / clipSpeed
+    savePanel(videoType(), director ? 0 : clipSpeed, seconds)
+  }
+  if (dialog === 'pause') {
+    visible('count-in',false)
+    if (desk.active) panel('Heat in progress', `<p>The competition clock keeps running while this menu is open.</p>
+      <div class="action-stack">
+        ${button('resume', 'Return to heat', 'play', 'primary')}
+        ${button('controls', 'Controls', 'controls')}
+        ${button('net-back', 'Leave heat', 'back')}
+      </div>`)
+    else pausePanel(session, !!recorder.last, duel ? 'Return to rankings' : circuit ? 'Leave event' : undefined)
+  }
+  if (dialog === 'results') {
+    if (circuit) tourResults(circuit, passport, tourGain)
+    else resultsPanel(session, !!recorder.last, world.course)
+  }
   if (dialog === 'error') panel('Graphics unavailable',
     '<p>Kitefall needs WebGL 2. Enable hardware acceleration in your browser and reload the page.</p>')
 }
@@ -126,7 +266,7 @@ function openDialog(dialog: Dialog) {
   if (dialogs.at(-1) === dialog) return
   if (dialog === 'pause' && finishDelay > 0) return finish()
   if (dialog === 'controls') device = controls.device
-  if (page === 'ride') sim.cancelCharge()
+  if (page === 'ride' && !desk.active) sim.cancelCharge()
   dialogs.push(dialog)
   controls.release()
   audio.update(null)
@@ -136,6 +276,7 @@ function openDialog(dialog: Dialog) {
 function close() {
   if (dialogs.length) {
     controls.release()
+    if (dialogs.at(-1) === 'online') return desk.back()
     if (dialogs.at(-1) === 'results') {
       home()
       return
@@ -146,9 +287,15 @@ function close() {
     dirty = true
     return
   }
+  if (page === 'kit') { home(); return }
   if (page === 'ride') {
     openDialog('pause')
   } else if (page === 'replay' || page === 'school') {
+    if (broadcast) {
+      broadcast = undefined
+      desk.open('ranks')
+      return
+    }
     page = returnTo.page
     dialogs = returnTo.dialogs
     refreshView()
@@ -156,6 +303,13 @@ function close() {
 }
 
 function home() {
+  locker?.dispose()
+  locker = undefined
+  circuit = undefined
+  duel = undefined
+  broadcast = undefined
+  field.reset()
+  if (world) world.rivals = []
   page = 'home'
   dialogs = []
   practice = undefined
@@ -164,13 +318,19 @@ function home() {
   refreshView()
 }
 
-function select(mode: Mode) {
+function select(mode: MenuMode) {
   selectedMode = mode
   highlight(mode)
 }
 
 function ride(mode: Mode, target?: Trick) {
   if (!ensureWorld()) return
+  circuit = undefined
+  duel = undefined
+  field.reset()
+  world.rivals = []
+  practiceSpeed = 1
+  label('practice-speed', 'Practice · 1×')
   const preset = spots[settings.spot]
   const size = settings.kiteSize || preset.size
   sim = new Simulation({ spot: settings.spot, wind: preset.wind, gust: preset.gust, kiteSize: size, assist: settings.assist })
@@ -191,12 +351,14 @@ function ride(mode: Mode, target?: Trick) {
 }
 
 function finish() {
+  audio.competition(false)
   finishDelay = 0
   dialogs = []
   openDialog('results')
 }
 
 function openBook() {
+  if (desk.active) return
   if (!ensureWorld()) return
   if (page === 'school') {
     close()
@@ -208,28 +370,22 @@ function openBook() {
   audio.update(null)
   const initial = practice || (selectedMode === 'style' ? tricks.find(t => t.id === 'raley') :
     selectedMode === 'big' ? tricks.find(t => t.id === 'loop') : undefined)
-  selectLesson(initial || lesson)
+  book.open(initial || lesson)
   refreshView()
 }
 
 function selectLesson(trick: Trick) {
   lesson = trick
-  clip = demonstrate(lesson, settings.spot)
+  director = false
+  clip = demonstrate(lesson, rideSettings().spot)
   lessonSeek.max = String(clip.frames.length - 1)
   clipPosition = 0
   clipSpeed = 0.5
   playing = true
-  clipCamera = ['loop', 'mega', 'double', 'heli'].includes(trick.id) ? 'Wide' :
-    ['board', 'grab', 'back', 'front'].includes(trick.id) ? 'Rail' : 'Chase'
+  clipCamera = ['Kiteloops', 'Megaloops'].includes(trick.family) ? 'Wide' :
+    ['Board offs', 'Old school','Grabs','Rotations','Handle passes'].includes(trick.family) ? 'Rail' : 'Chase'
   world.camera.reset()
-  label('learned', records.learned.length + ' / ' + tricks.length)
-  el('groups').innerHTML = ['Basics', 'Big air', 'Freestyle'].map(group =>
-    `<button class="${group === trick.group ? 'selected' : ''}" data-do="group" data-group="${group}">${group}</button>`
-  ).join('')
-  el('lessons').innerHTML = tricks.filter(t => t.group === trick.group).map(t =>
-    `<button class="lesson ${t.id === trick.id ? 'active' : ''}" data-do="lesson" data-id="${t.id}">
-      ${t.name}${records.learned.includes(t.id) ? icon('check') : ''}</button>`
-  ).join('')
+  book.markers(lesson, clip.frames.length)
   label('lesson-name', lesson.name)
   label('instruction', lesson.instructions)
   const currentRide = returnTo.page === 'ride' && !returnTo.dialogs.includes('results')
@@ -252,6 +408,12 @@ function keepLessonVisible() {
 
 function tryTrick() {
   if (returnTo.page !== 'ride' || returnTo.dialogs.includes('results')) {
+    if (returnTo.dialogs.includes('tour')) {
+      settings.spot = eventStop.spot
+      settings.kiteSize = 0
+      saveSettings(settings)
+      refreshOptions(settings)
+    }
     ride('free', lesson)
     return
   }
@@ -264,6 +426,7 @@ function tryTrick() {
 }
 
 function openReplay(best = false) {
+  if (desk.active) { toast('Replays are available after the heat'); return }
   const saved = (best && recorder.best) || recorder.last
   if (!saved) {
     toast('Land a jump to watch the replay')
@@ -273,6 +436,8 @@ function openReplay(best = false) {
   page = 'replay'
   dialogs = []
   clip = saved
+  director = settings.motion
+  cut = -1
   clipPosition = 0
   clipSpeed = 0.5
   clipCamera = clip.landing.loops ? 'Wide' : 'Chase'
@@ -285,10 +450,55 @@ function openReplay(best = false) {
   refreshView()
 }
 
+function openRun(tape: RankedReplay) {
+  broadcast = viewRecording(tape)
+  desk.suspend()
+  page = 'replay'
+  dialogs = []
+  director = false
+  clipPosition = 0
+  clipSpeed = 1
+  clipCamera = 'Chase'
+  playing = true
+  world.course.reset()
+  label('film-name', tape.name + ' · ' + scoreText(tape.mode, tape.score))
+  el('replay').querySelector('.replay-hint')!.textContent = 'Skip between highlights · Drag to orbit'
+  seek.max = String(broadcast.frames.length - 1)
+  updatePlaybackUI()
+  refreshView()
+}
+
+function highlights(forward: boolean) {
+  if (!broadcast) return
+  const send = broadcast.chapters
+  const target = forward ? send.find(n => n > clipPosition + 5) ?? 0 :
+    [...send].reverse().find(n => n < clipPosition - 45) ?? 0
+  scrub(target)
+  world.camera.reset()
+  togglePlayback()
+}
+
+function playbackFrames() { return broadcast?.frames || clip.frames }
+
+function setDirector(enabled: boolean) {
+  if (director === enabled || page !== 'replay' || broadcast) return
+  if (director) clipCamera = editShot(clip, Math.floor(clipPosition)).camera
+  director = enabled
+  cut = -1
+  dirty = true
+  updatePlaybackUI()
+}
+
 function updatePlaybackUI() {
+  el('director').setAttribute('aria-pressed',String(director))
+  visible('director', !broadcast)
+  visible('film-save', !broadcast)
+  visible('past-cue', !!broadcast)
+  visible('next-cue', !!broadcast)
+  label('replay-kind', broadcast ? 'Ranked replay · ' + spots[broadcast.tape.spot].name : director ? 'Director · Auto edit' : 'Instant replay')
   el('film-play').innerHTML = icon(playing ? 'pause' : 'play')
   el('demo-play').innerHTML = icon(playing ? 'pause' : 'play')
-  label('film-speed', clipSpeed + '×')
+  label('film-speed', director ? 'Auto' : clipSpeed + '×')
   label('demo-speed', clipSpeed + '×')
 }
 
@@ -323,12 +533,12 @@ function saveVideo() {
 function togglePlayback() {
   playing = !playing
   if (!playing) audio.update(null)
-  if (playing && clipPosition >= clip.frames.length - 1) clipPosition = 0
+  if (playing && clipPosition >= playbackFrames().length - 1) clipPosition = 0
   updatePlaybackUI()
 }
 
 function scrub(position: number) {
-  clipPosition = Math.min(clip.frames.length - 1, Math.max(0, position))
+  clipPosition = Math.min(playbackFrames().length - 1, Math.max(0, position))
   playing = false
   audio.update(null)
   dirty = true
@@ -337,6 +547,7 @@ function scrub(position: number) {
 
 function moveCamera() {
   if (page === 'replay' || page === 'school') {
+    setDirector(false)
     clipCamera = cameras[(cameras.indexOf(clipCamera) + 1) % cameras.length]
     world.camera.reset()
     toast(clipCamera)
@@ -352,10 +563,15 @@ function changeOption(key: keyof Settings, direction = 1) {
   cycleSetting(settings, key, direction)
   saveSettings(settings)
   setSound()
-  if (page === 'ride') {
-    sim.options.assist = settings.assist
-    world.showGhost = settings.ghost
-    world.configure(settings.spot, settings.quality, settings.kiteSize || spots[settings.spot].size, settings.gear)
+  if (key === 'gear') {
+    desk.equip(settings.gear)
+    circuit?.equip(settings.gear)
+  }
+  if (page === 'ride' && !desk.heat) {
+    const current = rideSettings()
+    sim.options.assist = current.assist
+    world.showGhost = current.ghost
+    world.configure(current.spot, current.quality, current.kiteSize || spots[current.spot].size, current.gear)
     dirty = true
   }
   if (dialogs.length) {
@@ -371,18 +587,99 @@ function act(command: string, data: DOMStringMap = {}) {
     if (command === 'cancel') recording.stop(true)
     return
   }
+  if (command.startsWith('net-')) { audio.ui(); desk.command(command, data); return }
   if (command !== 'sound' && command !== 'film-play') audio.ui(command === 'start' || command === 'practice')
   switch (command) {
-    case 'start': ride(data.mode as Mode || selectedMode); break
+    case 'kit':
+      if (!ensureWorld()) return
+      page = 'kit'
+      locker = new Locker(world,settings.gear,settings.motion)
+      refreshView()
+      dirty = true
+      break
+    case 'kit-color':
+    case 'kit-view': locker?.preview(data); break
+    case 'kit-apply':
+      if (locker) {
+        settings.gear = locker.chosen
+        desk.equip(locker.chosen)
+        saveSettings(settings)
+        home()
+        toast(settings.gear + ' equipped')
+      }
+      break
+    case 'card': openDialog('card'); break
+    case 'card-camera': previewCard(true); break
+    case 'card-save': card.save(); break
+    case 'card-share': card.share(); break
+    case 'online': desk.open(); break
+    case 'ranks': desk.open('ranks'); break
+    case 'sponsor': openDialog('sponsor'); break
+    case 'tour':
+      if (circuit) home()
+      openDialog('tour')
+      break
+    case 'tour-select':
+      eventStop = series[Number(data.stop)]
+      tourPanel(passport,eventStop)
+      break
+    case 'tour-watch': {
+      const trick = tricks.find(t => t.id === eventStop.move)
+      if (!trick) break
+      openBook()
+      if (page === 'school') book.open(trick)
+      break
+    }
+    case 'tour-start': duel = undefined; startCircuit(); break
+    case 'tour-next':
+      eventStop = series[(series.indexOf(eventStop)+1) % series.length]
+      home()
+      openDialog('tour')
+      break
+    case 'duel-again': startCircuit(); break
+    case 'duel-back': home(); desk.open('ranks'); break
+    case 'expand-field': field.toggle(); break
+    case 'spectate':
+      if (desk.room && desk.heat && (desk.heat.me?.done || desk.heat.run.done)) {
+        field.choose(desk.room.players, desk.heat.current, desk.me)
+        world.camera.reset()
+      }
+      break
+    case 'practice-next': {
+      if (!practice || sim.state.phase !== 'ride') break
+      const n = tricks.indexOf(practice)
+      const order = [...tricks.slice(n+1), ...tricks.slice(0,n)]
+      const next = order.find(t => !records.learned.includes(t.id) && t.group === practice!.group)
+        || order.find(t => !records.learned.includes(t.id))
+        || order[0]
+      const pace = practiceSpeed
+      ride('free', next)
+      practiceSpeed = pace
+      label('practice-speed', 'Practice · ' + practiceSpeed + '×')
+      toast('Next · ' + next.name)
+      break
+    }
+    case 'practice-speed':
+      practiceSpeed = practiceSpeed === 1 ? .5 : practiceSpeed === .5 ? .25 : 1
+      label('practice-speed', 'Practice · ' + practiceSpeed + '×')
+      break
+    case 'start': {
+      const mode = (data.mode as MenuMode | undefined) || selectedMode
+      if (mode === 'online') desk.open()
+      else ride(mode)
+      break
+    }
     case 'pause': openDialog('pause'); break
     case 'resume':
     case 'close': close(); break
     case 'home': home(); break
-    case 'restart': ride(session.mode, practice); break
-    case 'finish': finish(); break
+    case 'restart': if (circuit) startCircuit(); else ride(session.mode, practice); break
+    case 'finish': if (duel) { home(); desk.open('ranks') } else if (circuit) { home(); openDialog('tour') } else finish(); break
     case 'camera': moveCamera(); break
     case 'book': openBook(); break
-    case 'save': openDialog('save'); break
+    case 'save': if (!broadcast) openDialog('save'); break
+    case 'next-cue': highlights(true); break
+    case 'past-cue': highlights(false); break
     case 'photo': saveFrame(); break
     case 'record': saveVideo(); break
     case 'spot':
@@ -409,19 +706,124 @@ function act(command: string, data: DOMStringMap = {}) {
       if (document.fullscreenElement) void document.exitFullscreen()
       else void document.documentElement.requestFullscreen().catch(() => toast('Full screen unavailable'))
       break
-    case 'group': selectLesson(tricks.find(t => t.group === data.group)!); break
+    case 'group':
+    case 'pin-lesson':
+    case 'show-missing':
+    case 'show-pins':
+    case 'clear-filter': book.change(command, data.group); break
+    case 'lesson-beat': scrub(Number(data.frame)); break
     case 'lesson': selectLesson(tricks.find(t => t.id === data.id)!); break
     case 'practice': tryTrick(); break
     case 'replay': openReplay(); break
     case 'best-replay': openReplay(true); break
     case 'film-play': togglePlayback(); break
+    case 'director': setDirector(!director); break
     case 'film-speed':
     case 'demo-speed':
+      setDirector(false)
       clipSpeed = clipSpeed === 1 ? 0.25 : clipSpeed * 2
       updatePlaybackUI()
       break
     case 'recenter': world.camera.reset(); dirty = true; break
   }
+}
+
+function startCircuit(tape = duel) {
+  if (!ensureWorld()) return
+  circuit = new Circuit(tape || eventStop, world.course, settings.gear, tape ? new VerifiedRival(tape) : undefined)
+  duel = tape
+  beginCompetition(circuit.run, false)
+  if (duel) desk.suspend()
+}
+
+function circuitFrame(dt: number) {
+  const race = circuit!
+  const { run, choice, event } = race
+  const stop = !!dialogs.length
+  if (!stop) race.countdown -= dt
+  field.countdown(race.countdown * 1000, audio, event?.name ?? 'Replay challenge', stop)
+  if (!stop && race.countdown <= 0) {
+    accumulated += dt
+    while (accumulated >= step && !race.ending) {
+      race.step(controls.read())
+      showEffects(run)
+      accumulated -= step
+    }
+    if (race.ending) {
+      race.ending -= dt
+      if (race.ending <= 0) {
+        const self = race.finish()
+        const points = passport.points
+        if (event) {
+          passport.update(event, self, race.bonus)
+          mergeRecords(records,run)
+          saveRecords(records)
+        }
+        tourGain = passport.points - points
+        audio.podium(self.place || 4)
+        field.reset()
+        world.rivals = []
+        finish()
+        return
+      }
+    }
+  }
+  const cue = race.countdown < -6 && race.countdown > -10 && event
+    ? goalText(event) + ' · +2 tour points' :
+    race.countdown > -4 && race.countdown < -.6
+      ? (event ? 'Beat three rivals · ' + (choice.mode === 'cross' ? 'Clear 12 gates' : 'Best three tricks') : 'Chasing a recorded run') :
+    run.gate
+  field.update(race.me, race.players, choice.mode, race.rows, cue, event ? 'Tour' : 'Duel')
+  world.rivals = race.poses()
+  const frames = recorder.live
+  world.draw(frames,frames.length-1,settings.camera,settings.motion)
+  if (!cleanScreen) hud.update(sim.state,session,rideSettings(),controls.device,!!recorder.last,world.course,world.ghost)
+  if (!stop) audio.update(sim.state)
+  world.adjust(dt)
+}
+
+function showEffects(run: Run) {
+  const s = run.sim.state
+  if (run.gate) {
+    hud.announcement(run.gate, run.session.elapsed + 1.7)
+    audio.ui(run.gate.includes('clear'))
+  }
+  for (const e of run.sim.events) {
+    audio.event(e, s.tack)
+    if (isLanding(e)) {
+      hud.landing(e, run.note, run.session)
+      controls.rumble(e.type === 'land' ? 0.32 : 0.86, e.type === 'land' ? 120 : 305)
+    } else if (e.type === 'jump' || e.type === 'loop') controls.rumble(.29, 100)
+  }
+}
+
+function onlineFrame(dt: number) {
+  const heat = desk.heat!
+  const room = desk.room!
+  const paused = !!dialogs.length
+  if (paused) controls.release()
+  heat.poll(() => paused ? {} : controls.read(), run => { if (!paused) showEffects(run) })
+  const poses = heat.positions()
+  const readyIn = heat.readyIn
+  const waiting = heat.me?.done || heat.run.done
+  field.countdown(readyIn, audio, room.series ? titleFor(room) + ' · ' + modes[room.mode].name : spots[room.spot].name, paused)
+  const note = !desk.connected ? 'Reconnecting…' : !heat.synced ? 'Syncing heat…' :
+    waiting ? 'Finished · Waiting for the field' : ''
+  const list = poses.length ? poses : room.players.map(player => heat.run.snapshot(player.id))
+  field.update(desk.me, room.players, room.mode, list, note, room.series ? 'Heat ' + room.series.stage : 'Live')
+  const spectating = field.following && poses.find(p => p.id === field.following)
+  const gear = room.players.find(p => p.id === (spectating ? field.following : desk.me))?.gear ?? desk.gear
+  world.configure(room.spot, settings.quality, sim.options.kiteSize, gear)
+  world.rivals = heat.rivals(room, poses, field.following)
+  const frames = recorder.live
+  if (spectating) {
+    world.draw([{state: spectating.state, input:{},events:[]}],0,settings.camera,settings.motion)
+  } else {
+    world.draw(frames, frames.length-1,settings.camera,settings.motion)
+  }
+  if (!cleanScreen) hud.update(sim.state,session,rideSettings(),controls.device,false,world.course,world.ghost)
+  if (!paused) audio.update(spectating ? spectating.state : sim.state)
+  world.adjust(dt)
 }
 
 function physicsStep() {
@@ -445,18 +847,22 @@ function physicsStep() {
       audio.ui(course.feedback.includes('clear'))
     }
   }
+  let landingNote: string | undefined
   for (const e of sim.events) {
     audio.event(e, s.tack)
     if (isLanding(e)) {
       if (finishDelay > 0) continue
       if (!session.eligible(e)) s.combo = 1
-      const note = session.land(e)
-      hud.landing(e, note, session, practice)
+      landingNote = session.land(e)
       controls.rumble(e.type === 'land' ? 0.3 : 0.86, e.type === 'land' ? 120 : 305)
     } else if (e.type === 'jump' || e.type === 'loop') controls.rumble(0.28, 98)
     else if (e.type === 'unhook' || e.type === 'tack') hud.announcement(e.name, session.elapsed + 1.15)
   }
   recorder.record(frameOf(sim, input), session.best)
+  if (landingNote !== undefined && recorder.last) {
+    const advice = practice ? diagnosis(practice, recorder.last, controls.device) : ''
+    hud.landing(recorder.last.landing, advice || landingNote, session, practice)
+  }
   if (finishDelay > 0) {
     finishDelay -= step
     if (finishDelay <= 0) finish()
@@ -474,9 +880,10 @@ function drawRide() {
 }
 
 function drawClip(dt: number) {
-  const frames = clip.frames
+  const frames = playbackFrames()
   const from = Math.floor(clipPosition)
-  if (playing) clipPosition += dt * fps * clipSpeed
+  const speed = director ? editShot(clip, from).speed : clipSpeed
+  if (playing) clipPosition += dt * fps * speed
   const completed = recording.active && clipPosition >= frames.length
   if (completed) clipPosition = frames.length - 1
   if (clipPosition >= frames.length) {
@@ -486,7 +893,11 @@ function drawClip(dt: number) {
   const index = Math.floor(clipPosition)
   const frame = frames[index]
   if (index === from && !dirty && !completed) return
-  world.draw(frames, index, clipCamera, settings.motion)
+  if (director) {
+    const shot = editShot(clip,index)
+    if (cut !== shot.cut) { world.camera.reset(); cut = shot.cut }
+    world.draw(frames, index, shot.camera, settings.motion)
+  } else world.draw(frames, index, clipCamera, settings.motion)
   if (page === 'school') {
     lessonSeek.value = String(index)
     showDemo(frame, lesson, controls.device, index / (frames.length - 1))
@@ -518,14 +929,34 @@ function frameLoop(now: number) {
     inputDevice = controls.device
     dirty = true
   }
-  if (lost || document.hidden || page === 'home' || dialogs.length && !dirty) return
+  desk.slowUI()
+  if (lost || document.hidden || page === 'home') return
+  if (page === 'kit' && locker) {
+    locker.draw(dt,dirty)
+    dirty = false
+    return
+  }
+  if (page === 'ride' && circuit && !circuit.results.length) {
+    if (!dialogs.length || dirty) circuitFrame(dt)
+    dirty = false
+    return
+  }
+  if (page === 'ride' && desk.active) {
+    onlineFrame(dt)
+    dirty = false
+    return
+  }
+  if (dialogs.length && !dirty) return
   const delta = dialogs.length ? 0 : dt
   if (page === 'ride') {
+    if (circuit?.results.length || desk.results) return
     accumulated += delta
     let count = 0
-    while (accumulated >= step && !dialogs.length) {
+    while (!dialogs.length) {
+      const interval = practice && sim.state.phase === 'air' ? step / practiceSpeed : step
+      if (accumulated < interval) break
       physicsStep()
-      accumulated -= step
+      accumulated -= interval
       count++
     }
     if (count || dirty) {
@@ -560,6 +991,7 @@ function menuPress(key: string) {
     if (ok) {
       if (active instanceof HTMLButtonElement && el('panel').contains(active)) active.click()
       else if (dialogs.at(-1) === 'results') act('restart')
+      else if (dialogs.at(-1) === 'tour') act('tour-start')
       else close()
     }
     return
@@ -576,9 +1008,17 @@ function menuPress(key: string) {
     }
     if (key === 'ArrowLeft' || key === 'ArrowRight') changeOption('spot', key === 'ArrowRight' ? 1 : -1)
     if (ok) act('start')
+    if (key === 'KeyG') act('kit')
     if (key === 'KeyK') act('book')
     if (key === 'KeyM') act('sound')
+    if (key === 'KeyO') act('online')
+    if (key === 'KeyT') act('tour')
     if (key === 'KeyC') act('controls')
+    return
+  }
+  if (page === 'kit') {
+    if (ok) act('kit-apply')
+    else locker?.key(key)
     return
   }
   if (key === 'KeyC') moveCamera()
@@ -586,7 +1026,7 @@ function menuPress(key: string) {
     if (key === 'KeyK') close()
     if (key === 'ArrowDown' || key === 'ArrowUp' || key === 'ArrowRight' || key === 'ArrowLeft') {
       const direction = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1
-      selectLesson(tricks[(tricks.indexOf(lesson) + direction + tricks.length) % tricks.length])
+      book.advance(direction)
     }
     if (key === 'Enter') tryTrick()
     if (key === 'Space') togglePlayback()
@@ -594,6 +1034,8 @@ function menuPress(key: string) {
   if (page === 'replay') {
     if (key === 'ArrowLeft' || key === 'ArrowRight') scrub(clipPosition + (key === 'ArrowRight' ? 1 : -1))
     if (key === 'KeyR') close()
+    if (key === 'ArrowUp' || key === 'ArrowDown') highlights(key === 'ArrowDown')
+    if (key === 'KeyD') act('director')
     if (ok) togglePlayback()
     if (key === 'KeyH') toggleDisplay()
   }
@@ -622,13 +1064,27 @@ function gamepadButton(action: string) {
     book: 'ArrowDown', camera: 'ArrowUp', tack: 'ArrowLeft', replay: 'ArrowRight',
     pass: 'Escape', edge: 'Enter', pause: 'Escape',
   }
-  if (action === 'grab' && page === 'home' && !dialogs.length) return openBook()
+  if (page === 'home' && !dialogs.length) {
+    const shortcut: Record<string,string> = { grab:'book', boardOff:'kit',back:'tour',front:'settings',select:'online' }
+    if (shortcut[action]) return act(shortcut[action])
+  }
   if (keys[action]) menuPress(keys[action])
 }
 
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.altKey || event.metaKey) return
   const key = event.code
+  if (event.target instanceof HTMLInputElement && event.target.type !== 'range') {
+    if (key === 'Escape') { event.preventDefault(); event.target.blur() }
+    if (key === 'Enter') {
+      event.preventDefault()
+      if (event.target.id === 'room-input') desk.command('net-join', {})
+      else if (event.target.id === 'lesson-search') el('lessons').querySelector<HTMLButtonElement>('.lesson')?.click()
+      event.target.blur()
+    }
+    return
+  }
+  if (event.target instanceof HTMLAnchorElement && key === 'Enter') return
   if (key === 'Tab') return
   if (key === 'Space' || key === 'Enter' || key.startsWith('Arrow') || key === 'Escape') event.preventDefault()
   if (event.repeat && !(page === 'replay' && key.startsWith('Arrow'))) return
@@ -649,6 +1105,9 @@ document.addEventListener('keydown', event => {
     case 'KeyR': openReplay(); break
     case 'KeyC': moveCamera(); break
     case 'KeyH': toggleDisplay(); break
+    case 'KeyY': if (practice) act('practice-next'); break
+    case 'KeyV': if (practice) act('practice-speed'); break
+    case 'KeyN': if (desk.active) act('spectate'); break
     case 'KeyK': openBook(); break
     case 'KeyM': act('sound'); break
     default: controls.keyDown(event)
@@ -671,12 +1130,12 @@ document.addEventListener('click', event => {
 })
 
 el('disciplines').addEventListener('pointerover', event => {
-  const target = (event.target as Element).closest<HTMLButtonElement>('[data-mode]')
-  if (target && event.pointerType !== 'touch') select(target.dataset.mode as Mode)
+  const target = (event.target as Element).closest<HTMLButtonElement>('.discipline')
+  if (target && event.pointerType !== 'touch') select(target.dataset.mode as Mode || 'online')
 })
 el('disciplines').addEventListener('focusin', event => {
   const target = event.target as HTMLButtonElement
-  if (target.dataset.mode) select(target.dataset.mode as Mode)
+  if (target.matches('.discipline')) select(target.dataset.mode as Mode || 'online')
 })
 
 seek.addEventListener('input', () => scrub(seek.valueAsNumber))
@@ -687,11 +1146,14 @@ function pinchDistance() {
   return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
 }
 canvas.addEventListener('pointerdown', event => {
+  if (page === 'kit') { locker?.start(event); return }
   if (page !== 'replay') return
+  setDirector(false)
   orbitTouches.set(event.pointerId, { x: event.clientX, y: event.clientY })
   canvas.setPointerCapture(event.pointerId)
 })
 canvas.addEventListener('pointermove', event => {
+  if (page === 'kit') { locker?.move(event); return }
   const point = orbitTouches.get(event.pointerId)
   if (page !== 'replay' || !point) return
   const before = pinchDistance()
@@ -703,10 +1165,11 @@ canvas.addEventListener('pointermove', event => {
   else if (before > 0) world.camera.zoom(1000 * Math.log(before / Math.max(1, pinchDistance())))
   dirty = true
 })
-canvas.addEventListener('lostpointercapture', event => orbitTouches.delete(event.pointerId))
+canvas.addEventListener('lostpointercapture', event => { orbitTouches.delete(event.pointerId); locker?.release(event.pointerId) })
 canvas.addEventListener('wheel', event => {
   if (page !== 'replay') return
   event.preventDefault()
+  setDirector(false)
   world.camera.zoom(event.deltaY)
   dirty = true
 }, { passive: false })
@@ -714,7 +1177,7 @@ canvas.addEventListener('wheel', event => {
 function interrupt() {
   if (recording.active) recording.stop(true)
   controls.release()
-  if (page === 'ride' && !dialogs.length) openDialog('pause')
+  if (page === 'ride' && !dialogs.length && !desk.active) openDialog('pause')
   if (page === 'replay' && playing) togglePlayback()
   audio.update(null)
 }
@@ -740,6 +1203,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 setSound()
 home()
+desk.invited()
 requestAnimationFrame(frameLoop)
 document.fonts.ready.then(() => {
   if (page !== 'home' || !ensureWorld()) return

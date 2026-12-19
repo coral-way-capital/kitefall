@@ -1,0 +1,127 @@
+#panel:has(.tour) {
+  width: min(925px, 98%);
+  padding: clamp(20px,2.35vw,40px);
+}
+#panel:has(.tour) .panel-top { margin-bottom: 15px }
+.tour-progress {
+  display: flex; flex-wrap: wrap; gap: 10px 24px;
+  font-size: 14px; font-weight: 750; color: var(--muted);
+}
+.tour-progress .icon { color: var(--gold); margin-right: 3px }
+.tour-progress b { margin-left: auto; color: var(--lime) }
+.tour-progress div { width: 100%; height: 4px; background: var(--rule); border-radius: 9px }
+.tour-progress i { display: block; height: 100%; background: var(--lime) }
+.tour-layout {
+  margin-top: 21px; display: grid; grid-template-columns: minmax(260px, .94fr) 1.38fr;
+  gap: clamp(16px, 2.5vw, 32px); min-height: 0;
+}
+.tour-stops {
+  position: relative; overflow: auto; padding-right: 4px; max-height: min(58vh,568px);
+}
+.tour-stop {
+  display: flex; align-items: center; gap: .8em; text-align: left; width: 100%;
+  min-height: clamp(40px,5.5vh,54px); border-bottom: 1px solid var(--rule); padding: 9px 12px;
+  font-size: clamp(13px, 1.08vw, 16px); font-weight: 730; border-radius: 4px;
+}
+.tour-stop>span { margin-right: auto }
+.tour-stop small { font-size: .87em; opacity: .68; font-weight: 680 }
+.tour-stop b { display: inline-flex }
+.tour-stop .icon { width: 1.22em; color: var(--teal) }
+.tour-stop b .icon { color: var(--soft); width: .98em }
+.tour-stop [data-place="1"] .icon { color: var(--gold) }
+.tour-stop [data-place="2"] .icon { color: #daddea }
+.tour-stop [data-place="3"] .icon { color: #ff926c }
+.tour-stop:hover { background: #ffffff0e }
+.tour-stop[aria-pressed=true] { background: var(--lime); color: var(--ink) }
+.tour-stop[aria-pressed=true] .icon { color: var(--ink) }
+.tour-vista {
+  min-height: clamp(145px,22vh,245px); padding: 18px 20px;
+  display: flex; flex-direction: column; justify-content: end; align-items: start;
+  border-radius: 7px;
+}
+.tour-vista h3 { font-size: clamp(26px, 2.4vw, 41px); margin: 5px 0 }
+.tour-vista .net-eyebrow { color: var(--lime) }
+.tour-vista span { font-size: 13px; font-weight: 670 }
+.tour-info { margin: 18px 0 9px }
+.tour-info strong { display: flex; gap: 10px; align-items: center; font-size: 17px; margin-bottom: 6px }
+.tour-info .icon { color: var(--teal) }
+#panel .tour-info p { font-size: 13px }
+.tour-best { font-size: 13px; color: var(--gold); margin-top: 10px }
+.tour-goal {
+  display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; line-height: 1.35;
+  margin: 13px 0 0; padding: 11px; color: var(--paper);
+  background: #d2e5ff0e; border-radius: 5px;
+}
+.tour-goal b { margin-left: auto; color: var(--lime); font-size: 12px }
+.tour-goal .icon { color: var(--gold); flex: none }
+.tour-goal.won .icon { fill: currentColor }
+.tour-pick .net-actions button { font-size: 13px; min-height: 45px }
+.playon-credit { width: 100%; font-size: 13px; text-align: center; color: var(--paper); padding: 14px 0 0 }
+.playon-credit small { display: block; font-size: 10px; margin-bottom: 4px; color: var(--soft); letter-spacing: .12em; font-weight: 700; text-transform: uppercase }
+.playon-credit .icon { width: 13px; margin-left: 5px }
+.playon-credit i { display: inline-block; width: 4px; height: 4px; background: var(--teal); vertical-align: middle; margin: 0 10px }
+.playon-credit:hover { color: var(--teal) }
+@media (max-width:720px) {
+  .tour-layout { display: flex; flex-direction: column; margin-top: 15px; gap: 10px }
+  .tour-stops { max-height: max(105px,22vh); padding-right: 6px }
+  .tour-stop { min-height: 37px; padding: 7px 9px }
+  .tour-progress { font-size: 11px; gap: 10px }
+  .tour-progress .icon { width: 14px; margin: 0 }
+  .tour-vista { min-height: 116px; padding: 13px }
+  .tour-vista h3 { font-size: 24px }
+  .tour-vista span { font-size: 11px }
+  .tour-info { margin: 10px 0 }
+  .tour-info strong { margin: 0; font-size: 14px }
+  #panel .tour-info p { font-size: 11px }
+  .tour-goal { margin-top: 7px; padding: 8px 10px }
+  .tour-pick .net-actions button { font-size: 12px; min-height: 40px }
+}
+@media (max-width:395px) {
+  .tour-progress .icon { display: none }
+  .tour-progress { font-size: 10px; gap: 8px }
+}
+@media(min-aspect-ratio: 4/5) and (max-height:600px) {
+  .tour-stops { max-height: 66vh }
+  .tour-vista { min-height: 98px; padding: 10px }
+  .tour-layout { display: grid; grid-template-columns: minmax(190px, .95fr) 1.25fr; gap: 14px; margin-top: 12px }
+  .tour-info { margin: 8px 0 }
+  .tour-stop { font-size: 12px }
+  .tour-pick .net-actions button { font-size: 11px; padding: 6px; min-height: 36px }
+  #panel:has(.tour) .panel-top { margin-bottom: 10px }
+}
+
+@media(min-aspect-ratio: 4/5) and (max-height:510px) {
+  #panel:has(.tour) { padding:12px 16px }
+  #panel:has(.tour) .panel-top { margin-bottom:6px }
+  #panel:has(.tour) .panel-top h2 { font-size:22px }
+  .tour-progress { gap:8px; font-size:11px; align-items:center }
+  .tour-progress div { width:26% }
+  .tour-progress .icon { width:12px }
+  .tour-layout { margin-top:8px }
+  .tour-stops { max-height:calc(100vh - 126px) }
+  .tour-vista { min-height:0; padding:9px }
+  .tour-vista h3 { font-size:19px; margin:3px 0 }
+  .tour-vista span, .tour-vista .net-eyebrow { font-size:10px }
+  .tour-info { margin:7px 0 }
+  .tour-info strong { font-size:13px; gap:7px; margin:0 }
+  #panel .tour-info p { font-size:11px; margin:2px 0; line-height:1.3 }
+  #panel .tour-info p br { display:none }
+  .tour-goal { padding:6px; margin:4px 0; font-size:11px }
+  .tour-pick .net-actions { margin-top:6px }
+  .tour-pick .playon-credit { font-size:11px; padding-top:7px }
+  .tour-pick .playon-credit small { display:none }
+  .tour-pick .partner-line { margin-top:6px; font-size:11px }
+}
+
+#panel:has(.card-wrap) { padding:16px 20px 19px; width:min(490px,95%) }
+#panel:has(.card-wrap) .panel-top { margin:0 0 12px }
+#panel:has(.card-wrap) h2 { font-size:26px }
+.card-wrap { min-height:160px; display:grid; place-items:center; color:var(--muted); font-size:14px; border-radius:6px }
+.card-wrap canvas { display:block; width:min(100%, max(220px,calc(72vh - 112px))); height:auto; box-shadow:0 3px 20px #0003 }
+.card-buttons button { font-size:14px }
+.recap-card { margin:10px auto 0 }
+.net-results-links { flex-wrap:wrap; row-gap:4px }
+@media(max-width:460px) {
+  .card-buttons button { min-height:42px; padding-inline:5px; font-size:12px }
+  .net-results-links .text-btn { font-size:12px }
+}

@@ -1,6 +1,6 @@
 import type { Spot } from '../catalog'
 
-export const swell = { lagoon: 0.83, cape: 2.95, sunset: 1.48 } as const satisfies Record<Spot, number>
+export const swell = { lagoon: 0.83, cape: 2.95, sunset: 1.48, progreso: 1.08 } as const satisfies Record<Spot, number>
 
 // Wavelength in metres, angle from downwind in degrees and amplitude in
 // metres. Deep-water dispersion sets each wave's angular frequency.

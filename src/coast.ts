@@ -9,6 +9,7 @@ import { landFragment, landVertex, brushVertex, brushFragment } from './coast/sh
 const palette = {
   lagoon: { sand: 0xffdfa0, plant: 0x184327, grass: 0x81a343, rock: 0x966949 },
   cape: { sand: 0xffe3b8, plant: 0x3f482e, grass: 0xa19754, rock: 0x997657 },
+  progreso: { sand: 0xfff5d9, plant: 0x35502a, grass: 0x729c45, rock: 0xad9669 },
   sunset: { sand: 0xe7a363, plant: 0x433942, grass: 0xad7337, rock: 0xa5694a },
 }
 
@@ -79,7 +80,8 @@ export class Coast {
       mesh.geometry = this.shore.geometry(i)
     })
     this.skyline.geometry.dispose()
-    this.skyline.geometry = mountains(spot)
+    this.skyline.visible = spot !== 'progreso'
+    this.skyline.geometry = this.skyline.visible ? mountains(spot) : new THREE.BufferGeometry()
     this.scrub.geometry.dispose()
     this.scrub.geometry = brushGeometry(this.shore, spot)
   }

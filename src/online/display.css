@@ -1,0 +1,90 @@
+#field, #competition-note, #live-move, #spectate, #practice-speed, #count-in {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 720;
+  pointer-events: none;
+  z-index: 2;
+}
+#field {
+  top: calc(var(--toolbar) + var(--gap) + 12px);
+  right: var(--gap);
+  width: clamp(174px, 15vw, 290px);
+  display: grid;
+  padding: 7px 10px;
+  background: #041932af;
+  border-radius: 6px;
+  gap: 2px;
+  font-size: clamp(11px,.85vw,14px);
+  pointer-events: auto;
+}
+#field.open-list { background: #05162afd }
+.race-row,.field-title { display: flex; align-items: center; gap: 7px }
+.field-title { text-transform: uppercase; letter-spacing: .06em; color: var(--teal); font-size: .85em; padding: 4px 0 6px; justify-content: space-between }
+.field-title b { color: white }
+.race-row { padding: 3px 0 }
+.race-row .rider-ink { width: 8px; height: 8px }
+.race-row em { opacity: .82; width: 1em; text-align: left; font-style: normal }
+.race-row bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.race-row.mine { color: var(--lime) }
+.race-row b { margin-left: auto; white-space: nowrap }
+#live-move, #competition-note {
+  left: 50%; top: max(13%, 89px); width: max-content; max-width: 43%; text-align: center;
+  transform: translateX(-50%); background: #041830cf; padding: 9px 13px; color: white; border-radius: 4px;
+}
+#live-move i { vertical-align: middle; margin-right: 4px; width: 9px; height: 9px }
+#spectate {
+  pointer-events: auto;
+  gap: 10px; left: 50%; bottom: 16%; translate: -50% 0; white-space: nowrap;
+  background: #08243eeb; border-color: var(--teal); color: var(--teal);
+}
+#count-in {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-shadow: 0 3px 17px #00244990;
+}
+#count-in span {
+  display: inline-block; color: var(--paper); background: #061a30c9; letter-spacing: .14em;
+  clip-path: var(--cut); padding: 10px 24px;
+  text-transform: uppercase; font-size: clamp(11px,1.3vw,18px);
+}
+#count-in b {
+  display: block;
+  font: 400 clamp(80px,21vh,224px)/1.2 var(--headline);
+  color: var(--lime);
+  transform: skewX(-10deg);
+  animation: count-wind .37s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes count-wind { from { opacity: .2; transform: scale(1.55) skewX(-10deg) } }
+.heat #session-note, .live .hud-bar [data-do=book], .live #replay-last,
+.watching :is(#touch,#window,#air-stats,#speed,#ride-guide,#result-stamp,#trick) { display: none !important }
+#practice-speed { top: var(--gap); left: 50%; translate: -50% 0; pointer-events: auto; color: var(--lime); min-width: 88px; height: 36px }
+#game:not([data-page=ride]) #count-in, #game:has(#overlay:not([hidden])) #count-in { display: none }
+@media(max-height:645px), (max-width:870px) {
+  #field { width: 152px; font-size: 10px; top: calc(var(--gap) + 40px); padding: 4px 7px }
+  .race-row { gap: 5px; padding: 1.5px 0 }
+  #live-move, #competition-note { top: max(13%, 55px); padding: 6px 9px; font-size: 10px }
+  .heat #air-stats, #game.heat.touch #air-stats { top: max(40%, 136px) }
+  .heat.touch #air-stats .flight-time { display: none }
+}
+@media(max-aspect-ratio:4/5) {
+  #field { top: calc(var(--gap) + 88px); width: 126px }
+  #field:not(.open-list) .race-row:not(.mine) { display: none }
+  #field:not(.open-list) .race-row { display: none }
+  .field-title { padding: 4px 0 }
+  .field-title b { display: flex; align-items: center; gap: 6px }
+  #live-move, #competition-note { top: max(29%, 175px); max-width: 78% }
+  .heat #live-move { display: none }
+  .heat #result-stamp, .heat #trick, #game.touch.heat #result-stamp, #game.touch.heat #trick { max-width: 56% }
+  #practice-speed { top: calc(var(--gap) + 39px); right: var(--gap); left: auto; height: 28px; translate: none }
+  #spectate { bottom: 32% }
+}
+@media(max-height:440px) {
+  #field:not(.open-list) .race-row { display: none }
+  #field { top: 51px; width: 122px }
+  .heat #air-stats, #game.heat.touch #air-stats { top: 26% }
+  .heat.touch #window, .heat.touch #speed { display: none }
+  #practice-speed { min-width: 70px; font-size: 10px; height: 28px }
+  #live-move { display: none !important }
+}

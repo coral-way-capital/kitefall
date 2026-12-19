@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Spot } from './catalog'
 import type { Ocean } from './ocean'
 import type { RideState } from './sim'
-import { channelMarker, freighter, gull, otherKite, otherRider, yacht } from './traffic/models'
+import { channelMarker, flamingo, freighter, gull, otherKite, otherRider, yacht } from './traffic/models'
 
 const { clamp, smoothstep, euclideanModulo } = THREE.MathUtils
 const tau = Math.PI * 2
@@ -123,6 +123,7 @@ export class Traffic {
   private readonly kites: Batch
   private readonly boats: Batch
   private readonly birds: Batch
+  private readonly flamingos: Batch
   private readonly channel: Batch
   private readonly cargo: Batch
   private spot: Spot = 'lagoon'
@@ -149,6 +150,7 @@ export class Traffic {
     this.kites = new Batch(scene, material, otherKite(), 'Distant kites', colors)
     this.boats = new Batch(scene, material, yacht(), 'Sloops', yachts.map(b => b.tint))
     this.birds = new Batch(scene, material, gull(), 'Gulls', Array(gulls).fill(0xffffff))
+    this.flamingos = new Batch(scene, material, flamingo(), 'Flamencos del Golfo', Array(9).fill(0xff7799))
     this.channel = new Batch(scene, material, channelMarker(), 'Channel markers', Array(6).fill(0xff321b))
     this.cargo = new Batch(scene, material, freighter(), 'Freighter', [0xffffff])
 
@@ -174,13 +176,16 @@ export class Traffic {
   configure(spot: Spot) {
     this.spot = spot
     this.cargo.mesh.visible = spot !== 'lagoon'
+    this.flamingos.mesh.visible = spot === 'progreso'
+    this.birds.mesh.visible = !this.flamingos.mesh.visible
   }
 
   update(s: RideState) {
     this.updateRiders(s)
     this.updateBoats(s)
     this.sprayPosition.needsUpdate = this.sprayColor.needsUpdate = true
-    this.updateBirds(s)
+    if (this.spot === 'progreso') this.updateFlamingos(s)
+    else this.updateBirds(s)
     this.updateBuoys(s)
   }
 
@@ -260,8 +265,9 @@ export class Traffic {
     }
     // The landward shipping lane clears even the closest headland at z = -199.
     const offset = lane(370 - 2.15 * s.time - s.x, 930)
-    pose.position.set(s.x + offset, 0, s.z + (this.spot === 'cape' ? -173 : 496))
-    pose.scale.setScalar(this.spot === 'cape' ? 0.74 : 1)
+    // Keep cargo beyond the end of the Progreso causeway.
+    pose.position.set(s.x + offset, 0, s.z + (this.spot === 'cape' ? -173 : this.spot === 'progreso' ? 1240 : 496))
+    pose.scale.setScalar(this.spot === 'cape' ? 0.74 : this.spot === 'progreso' ? 1.6 : 1)
     pose.rotation.set(0, Math.PI - 0.12, 0)
     this.cargo.put(0, pose, visibility(offset, 930))
     this.wash(yachts.length, 55, 8.3, this.cargo.mesh.visible ? visibility(offset, 930) : 0, s.time)
@@ -276,6 +282,26 @@ export class Traffic {
       point.applyMatrix4(this.pose.matrix)
       this.sprayPosition.setXYZ(k, point.x, 0.11 + 0.08 * Math.sin(k * 2.71), point.z)
       this.sprayColor.setXYZW(k, 0.87, 0.97, 1, fade * (1 - t) * 0.65)
+    }
+  }
+
+  private updateFlamingos(s: RideState) {
+    const pose = this.pose
+    const offset = lane(91 - 9.1 * s.time - s.x, 223)
+    const center = -55 + Math.sin(s.time * 0.17) * 9
+    // Staggered skein. The two arms trail behind the lead bird while
+    // each bird alternates between sustained flapping and a short glide.
+    for (let i = 0; i < this.flamingos.mesh.count; i++) {
+      const rank = Math.ceil(i / 2)
+      const wing = i % 2 ? -1 : 1
+      const t = s.time + i * 0.73
+      const glide = smoothstep(Math.sin(t * 0.81), -0.74, 0.18)
+      const beat = Math.sin(t * 10.3) * 0.66 * glide
+      pose.position.set(s.x + offset + rank * 3.6 + 1.1 * Math.cos(t),
+        12.4 + 0.82 * Math.sin(t) + 0.34 * rank, s.z + center + wing * rank * 4.15)
+      pose.rotation.set(0.09 * Math.sin(t * 0.9), Math.PI + 0.16 * Math.cos(t * 0.17), 0.05 * beat)
+      pose.scale.setScalar(1.08 + 0.05 * (i % 3))
+      this.flamingos.put(i, pose, visibility(offset, 223), beat)
     }
   }
 

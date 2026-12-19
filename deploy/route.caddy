@@ -1,0 +1,10 @@
+# Import within the public site's block. Match PORT in /etc/kitefall.env.
+redir /kitefall /kitefall/{?query} 308
+handle_path /kitefall/* {
+	reverse_proxy 127.0.0.1:3000 {
+		header_up -Cookie
+		header_up -Authorization
+		header_up X-Forwarded-For {client_ip}
+		stream_close_delay 2m
+	}
+}

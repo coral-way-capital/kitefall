@@ -5,7 +5,7 @@ const foliage = [0x28491e, 0x425e1a, 0x263f19, 0x67832c, 0x384c13, 0x789434]
 const canvas = [0xfc3915, 0xffbc00, 0x007ba8, 0x06b2be, 0xf64826]
 type Point = [number, number, number]
 
-function palm(b: Batch, rand: () => number) {
+export function palm(b: Batch, rand: () => number) {
   const h = 9.5 + 11 * rand()
   const x = h * (rand() - .58) * .78, z = h * (.1 + .33 * rand())
   const heel: Point = [x * .65, h * .45, z * .56]
@@ -38,7 +38,7 @@ function palm(b: Batch, rand: () => number) {
   }
 }
 
-function umbrella(b: Batch, color: number) {
+export function umbrella(b: Batch, color: number) {
   b.pole(0x522f1f, [0, -.4, 0], [0, 2.6, 0], .085, .085, 4)
   for (let i = 0; i < 8; i++) {
     const edge = (a: number, y: number): Point => [2 * Math.cos(a), y, 2 * Math.sin(a)]

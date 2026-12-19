@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Form, accent, black, lime, panel, shade, skin, suit, white, type Point } from './forms'
 
-export function buildTorso() {
+export function buildTorso(compact = false) {
   const suitTop = new Form()
   const profile: Parameters<Form['loft']>[0] = [
     [-.102, .03, .03], [-.08, .126, .082], [-.03, .165, .117, .015],
@@ -15,7 +15,7 @@ export function buildTorso() {
     if (y < .225) return suit
     if (Math.abs(x) > .158 && y < .425) return shade
     return z < -.06 && y < .34 ? shade : accent
-  }, 32)
+  }, compact ? 18 : 32)
 
   // Conform both slashes of the print to the chest and shoulder blades.
   for (const side of [-1, 1]) {
@@ -23,7 +23,7 @@ export function buildTorso() {
       const outline = coords.map(([x, y]) => new THREE.Vector2(x, y))
       const points: number[] = []
       const indices: number[] = []
-      const divisions = 7
+      const divisions = compact ? 4 : 7
       for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(outline, [])) {
         for (let i = 0; i <= divisions; i++) {
           for (let j = 0; i + j <= divisions; j++) {
@@ -56,7 +56,7 @@ export function buildTorso() {
       [-.061, .257], [.004, .382]])
   }
 
-  for (const side of [-1, 1]) {
+  if (!compact) for (const side of [-1, 1]) {
     suitTop.pipe([
       [side * .080, .519, .061], [side * .151, .47, .081],
       [side * .128, .363, .092], [side * .112, .297, .085], [side * .112, .229, .069],
@@ -76,6 +76,11 @@ export function buildTorso() {
     [.515, .092, .087], [.54, .081, .076, -.006], [.552, .071, .066, -.008],
     [.553, .066, .060, -.008],
   ], black)
+  if (compact) {
+    suitTop.loft([[.01, .156, .12], [.06, .185, .14], [.17, .182, .14], [.21, .152, .117]], black, 16)
+    suitTop.pipe([[-.16, .14, .07], [0, .067, .15], [.16, .14, .07]], .01, lime, 4)
+    return suitTop.mesh('Kitefall / race jersey')
+  }
   for (const y of [.235, .25, .258]) {
     suitTop.pipe([[-.12, y, .064], [-.049, y - .009, .106], [.012, y, .108]], .004, shade, 5)
   }
@@ -105,7 +110,79 @@ export function buildTorso() {
   return suitTop.mesh('Kitefall / jersey + shell harness')
 }
 
-export function buildHead() {
+/** Curved, polarized lenses with a reflected waterline that turns with the
+ * athlete's head. The gasket, arms and retaining cord live in the head mesh. */
+function glasses(head: Form) {
+  const positions: number[] = []
+  const indices: number[] = []
+  const outline = [
+    [.006, .012, -.003], [.013, .019, -.022], [.025, .021, -.031],
+    [.044, .019, -.032], [.061, .016, -.027], [.077, .013, -.018], [.083, .007, -.004],
+  ]
+  head.pipe([[-.014, .012, -.113], [0, .01, -.115], [.014, .012, -.113]], .004, black)
+  for (const sign of [-1, 1]) {
+    const top: Point[] = [], bottom: Point[] = []
+    const columns = outline.length
+    for (let j = 0; j <= 4; j++) {
+      for (let i = 0; i < columns; i++) {
+        const [x, high, low] = outline[i]
+        const y = THREE.MathUtils.lerp(high, low, j / 4)
+        const z = -.114 + 7.51 * x * x + 2.35 * (y + .006) ** 2
+        const point: Point = [x * sign, y, z]
+        if (j === 0) top.push(point)
+        if (j === 4) bottom.push(point)
+        const k = positions.length / 3
+        positions.push(...point)
+        if (i + 1 < columns && j < 4) {
+          const m = k + columns
+          if (sign > 0) indices.push(k, k + 1, m, m, k + 1, m + 1)
+          else indices.push(k, m, k + 1, m, m + 1, k + 1)
+        }
+      }
+    }
+    head.pipe(top, .0045, black, 6)
+    head.pipe([top[0], ...bottom, top[columns - 1]], .0032, 0x17212a, 6)
+    head.pipe([[.08 * sign, .006, -.062], [.089 * sign, .009, -.031],
+      [.09 * sign, .008, .003], [.087 * sign, -.012, .036]], .0055, black)
+    head.pipe([[.092 * sign, .009, -.033], [.096 * sign, .009, -.014]], .002, lime, 5)
+  }
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  shape.setIndex(indices)
+  shape.computeVertexNormals()
+  const lenses = new THREE.Mesh(shape, new THREE.ShaderMaterial({
+    vertexShader: /* glsl */ `
+      varying vec3 ray;
+      varying float edge;
+      void main() {
+        vec4 p = modelMatrix * vec4(position, 1.);
+        vec3 n = normalize(mat3(modelMatrix) * normal);
+        vec3 eye = normalize(cameraPosition - p.xyz);
+        ray = reflect(-eye, n);
+        edge = pow(1. - max(0., dot(n, eye)), 3.);
+        gl_Position = projectionMatrix * viewMatrix * p;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec3 ray;
+      varying float edge;
+      void main() {
+        vec3 r = normalize(ray);
+        float band = .5 + .5 * r.x;
+        vec3 sky = mix(vec3(.009, .16, .32), vec3(.005, .018, .13), max(r.y, 0.));
+        vec3 tint = mix(vec3(.003, .018, .045), sky, smoothstep(-.16, -.04, r.y));
+        tint += vec3(.034, .34, .46) * exp(-11. * abs(r.y + .025)) * (.56 + .4 * band);
+        tint += vec3(.54, .82, .88) * pow(max(0., dot(r, normalize(vec3(.6, .27, -.76)))), 120.);
+        gl_FragColor = vec4(tint + edge * vec3(.15, .34, .4), 1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  }))
+  lenses.name = 'Polarized wrap lenses'
+  return lenses
+}
+
+export function buildHead(compact = false) {
   const head = new Form()
   head.loft([
     [-.12, .018, .023, -.064], [-.113, .038, .047, -.052], [-.095, .06, .066, -.033],
@@ -116,22 +193,24 @@ export function buildHead() {
     if (y < -.09 || (y < -.045 && z > -.054)) return 0x613c30
     if (y < -.06 || (y < -.027 && z > -.053)) return 0xa0664d
     return skin
-  }, 24)
+  }, compact ? 14 : 24)
+  if (compact) {
+    head.oval([0, .075, .014], [.098, .08, .121], 0x35221b, [.07, 0, -.08], 10)
+    head.oval([0, .015, .065], [.09, .087, .056], 0x271d19)
+    head.oval([0, 0, -.089], [.078, .021, .022], 0x0d3456, [0, 0, 0], 8)
+    return head.mesh('Rider / race head')
+  }
   head.loft([
     [-.046, .011, .008, -.098], [-.036, .016, .014, -.105],
     [-.03, .013, .014, -.107], [.012, .006, .009, -.097],
   ], 0xd38a59, 10)
-  head.pipe([[-.023, -.064, -.091], [0, -.064, -.098], [.023, -.064, -.091]], .0022, 0x62322a, 5)
-  head.oval([0, -.07, -.094], [.016, .004, .004], 0xc57359)
+  head.pipe([[-.022, -.062, -.091], [0, -.064, -.098], [.022, -.062, -.091]], .0019, 0x62322a, 5)
+  head.oval([0, -.068, -.094], [.016, .004, .004], 0xc57359)
 
   for (const side of [-1, 1]) {
     head.oval([side * .081, -.022, .007], [.015, .032, .02], skin)
     head.oval([side * .092, -.02, .006], [.004, .022, .013], 0xb47456)
-    head.oval([side * .034, -.003, -.084], [.019, .0076, .008], 0x633524, [0, -.473 * side, .08 * side])
-    head.oval([side * .034, -.004, -.086], [.015, .005, .007], 0xe9d6b6, [0, -.49 * side, .08 * side])
-    head.oval([side * .033, -.003, -.092], [.0054, .0059, .004], 0x251b19)
-    head.pipe([[side * .012, .006, -.098], [side * .037, .013, -.089], [side * .061, .011, -.067]], .0053, 0x38211b, 6)
-    head.pipe([[side * .003, -.052, -.099], [side * .016, -.054, -.096], [side * .026, -.062, -.09]], .0034, 0x70422e, 5)
+    head.pipe([[side * .003, -.053, -.099], [side * .016, -.054, -.096], [side * .026, -.06, -.09]], .0029, 0x784935, 5)
   }
 
   head.oval([0, .068, .019], [.096, .078, .112], 0x2a1b16, [.07, 0, -.08], 16)
@@ -155,10 +234,13 @@ export function buildHead() {
     head.pipe([[x + .03, .104, -.019], [x + .007, .105, -.08], [x - .024, .065, -.09 + .003 * i],
       [x - .031, .034 + .017 * Math.sin(i * 2), -.088 + .004 * i]], .009, 0x321e17, 6)
   }
-  return head.mesh('Rider / face + wet hair', .55)
+  const lenses = glasses(head)
+  const face = head.mesh('Rider / face + wet hair', .55)
+  face.add(lenses)
+  return face
 }
 
-export function buildHand(side: number) {
+function fingers(side: number, open: boolean) {
   const grip = new Form()
   grip.loft([
     [-.037, .012, .011, .016], [-.025, .032, .019, .02],
@@ -170,13 +252,49 @@ export function buildHand(side: number) {
     const x = (.029 - .019 * i) * side
     const offset = Math.sin(i) * .004
     grip.oval([x, .019 + offset, .023], [.012, .015, .015], 0xe2986d)
-    grip.pipe([[x, .016 + offset, .03], [x, .033 + offset, .011], [x, .025, -.017], [x, -.007, -.026]], .0095, 0xe29e71, 8)
-    grip.oval([x, -.008, -.025], [.009, .01, .01], 0xd4875f)
-    grip.oval([x, -.008, -.034], [.006, .007, .002], 0xf0b894)
+    const tip: Point = open ? [x * 1.6, .088 - .003 * (i - 1) ** 2, .01] : [x, -.008, -.025]
+    const knuckle: Point = open ? [x * 1.13, .042, .025] : [x, .033 + offset, .011]
+    const middle: Point = open ? [x * 1.36, .064, .021] : [x, .025, -.017]
+    grip.pipe([[x, .016 + offset, .03], knuckle, middle, tip], .0095, 0xe29e71, 8)
+    grip.oval(tip, [.009, .01, .01], 0xd4875f)
+    grip.oval([tip[0], tip[1], tip[2] - .009], [.006, .007, .002], 0xf0b894)
   }
-  grip.oval([-.035 * side, -.014, .008], [.015, .021, .028], 0xdc9468, [.46, side * .22, 0])
-  grip.oval([-.025 * side, -.018, -.021], [.013, .015, .022], 0xe09c6c, [.2, -side * .47, 0])
+  grip.oval([(open ? -.042 : -.035) * side, -.014, .008], [.015, .021, .028], 0xdc9468, [.46, side * .22, 0])
+  grip.oval(open ? [-.061 * side, -.008, 0] : [-.025 * side, -.018, -.021],
+    [.013, .015, .022], 0xe09c6c, [.2, -side * (open ? 1.36 : .47), 0])
   return grip.mesh('Rider / glove-free grip')
+}
+
+export function buildHand(side: number) {
+  const hand = fingers(side, false)
+  const relaxed = fingers(side, true)
+  for (const attr of ['position', 'normal'] as const) {
+    hand.geometry.morphAttributes[attr] = [relaxed.geometry.attributes[attr]]
+  }
+  hand.updateMorphTargets()
+  relaxed.material.dispose()
+  relaxed.geometry.dispose()
+  return hand
+}
+
+export function buildWatch() {
+  const watch = new Form()
+  watch.loft([
+    [-.017, .032, .032], [-.015, .038, .038], [.013, .037, .037], [.016, .032, .032],
+  ], black, 14)
+  const bezel = (r: number, z: number, color: number) => {
+    const disk = new THREE.CylinderGeometry(r, r, .005, 18)
+    watch.add(disk.rotateX(Math.PI * .5).translate(0, 0, z), color)
+  }
+  bezel(.025, .036, panel)
+  bezel(.023, .04, 0x85939c)
+  bezel(.021, .042, black)
+  bezel(.0165, .043, 0x0d3661)
+  watch.block([.024, .005, .04], [.004, .01, .006], lime)
+  watch.block([0, .005, .046], [.017, .003, .001], white)
+  watch.block([0, -.003, .046], [.012, .002, .001], 0x5ce1e3)
+  watch.block([0, .018, .046], [.004, .003, .001], lime)
+  return watch.mesh('Waterproof GPS watch', .34)
 }
 
 export function buildFoot(side: number) {

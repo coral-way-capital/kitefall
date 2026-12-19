@@ -6,14 +6,14 @@ const keyMap: Record<string, string> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   Space: 'edge', ShiftLeft: 'loop', ShiftRight: 'loop', KeyL: 'loop',
   KeyQ: 'back', KeyE: 'front', KeyG: 'grab', KeyB: 'boardOff',
-  KeyT: 'tack', KeyF: 'pass', KeyU: 'unhook',
+  KeyZ: 'spinBack', KeyX: 'spinFront', KeyT: 'tack', KeyF: 'pass', KeyU: 'unhook',
 }
 
 const padMap = ['edge', 'pass', 'grab', 'boardOff', 'back', 'front', 'unhook', 'loop',
   'select', 'pause', '', '', 'camera', 'book', 'tack', 'replay']
 
 function axis(value: number) {
-  return Math.sign(value) * Math.max(0, (Math.abs(value) - 0.16) / 0.84)
+  return Math.sign(value) * Math.min(1, Math.max(0, (Math.abs(value) - 0.16) / 0.84))
 }
 
 export class Controls {
@@ -26,6 +26,7 @@ export class Controls {
   private canPoll = true
   private analogX = 0
   private analogY = 0
+  private spin = 0
   private stickX = 0
   private stickY = 0
   private stickPointer = -1
@@ -110,7 +111,8 @@ export class Controls {
     this.pad = pad
     this.analogX = axis(pad.axes[0] || 0)
     this.analogY = axis(pad.axes[1] || 0)
-    if (this.analogX || this.analogY) this.device = 'pad'
+    this.spin = Math.abs(pad.axes[2] || 0) > 0.52 ? Math.sign(pad.axes[2]) : 0
+    if (this.analogX || this.analogY || this.spin) this.device = 'pad'
     for (let i = 0; i < padMap.length; i++) {
       const down = pad.buttons[i]?.pressed ?? false
       const name = padMap[i]
@@ -141,6 +143,7 @@ export class Controls {
       steer: x || this.stickX || this.analogX,
       kite: y || -this.stickY || -this.analogY,
       edge: held('edge'), loop: held('loop'), grab: held('grab'),
+      spin: Number(held('spinFront')) - Number(held('spinBack')) || this.spin,
       roll: Number(held('front')) - Number(held('back')),
       boardOff: held('boardOff'), unhook: held('unhook'),
       pass: held('pass'), tack: held('tack'),
@@ -159,7 +162,7 @@ export class Controls {
     this.keys.clear()
     this.held.clear()
     this.pressed.clear()
-    this.analogX = this.analogY = 0
+    this.analogX = this.analogY = this.spin = 0
     this.centerStick()
     for (const node of document.querySelectorAll('.held')) node.classList.remove('held')
   }

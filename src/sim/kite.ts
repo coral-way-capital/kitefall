@@ -31,8 +31,9 @@ export class KiteLoop {
   private readonly bank: number
   private readonly radius: number
   private readonly direction: number
+  private reversal = 0
 
-  constructor(s: RideState, kiteSize: number) {
+  constructor(s: RideState, kiteSize: number, readonly contra = false) {
     const projectedPeak = s.y + Math.max(0, s.vy) ** 2 / 10
     const linked = s.loops > 0 && s.airTime < 2 && s.vy > -2
     const early = (s.airTime < 0.75 || linked) && s.vy > 0 && projectedPeak > 9 && s.kiteAngle > 58
@@ -42,22 +43,43 @@ export class KiteLoop {
     this.y = s.ky
     this.z = s.kz
     this.bank = s.kiteBank
-    this.direction = heli ? -s.tack : s.tack
+    this.direction = (heli ? -s.tack : s.tack) * (contra ? -1 : 1)
 
     const sizeFactor = Math.sqrt(kiteSize / 9)
     const nominalDuration = heli ? 0.79 : early ? 1.48 : s.unhooked ? 0.95 : 1.17
-    this.duration = nominalDuration * sizeFactor
-    const bottom = heli ? 55 : early ? -8 : 18
+    this.duration = nominalDuration * sizeFactor * (contra && !heli ? 1.05 : 1)
+    const bottom = heli ? 55 : early ? (contra ? -11 : -8) : (contra ? 12 : 18)
     const projection = Math.hypot(this.x, this.y)
     const endArc = Math.acos(Math.min(1, Math.sin(bottom * DEG) * projection / this.y))
     this.radius = Math.max(0.22, (endArc + Math.asin(this.z)) / 2)
   }
 
+  /** Change the steering hand at the bottom of the dive. */
+  reverse(progress: number): boolean {
+    if (this.contra || this.reversal || this.kind === 'Heliloop' || progress < 0.31 || progress > 0.54) return false
+    this.reversal = progress
+    return true
+  }
+
+  get reversing(): boolean {
+    return this.reversal > 0
+  }
+
   /** Returns the instantaneous downwind pull in m/s². */
   update(s: RideState, dt: number): number {
-    s.loopProgress = Math.min(1, s.loopProgress + dt / this.duration)
+    const rate = this.reversing ? 0.76 : 1
+    s.loopProgress = Math.min(1, s.loopProgress + rate * dt / this.duration)
     const turn = s.loopProgress * TAU
-    const angle = turn - 0.24 * Math.sin(turn)
+    let angle = turn - 0.24 * Math.sin(turn)
+    if (this.reversing) {
+      // Cubic turn-around preserves speed at the hand change. The kite briefly
+      // overshoots before cutting back out on the original side of the window.
+      const a = this.reversal * TAU
+      const start = a - 0.24 * Math.sin(a)
+      const slope = (1 - 0.24 * Math.cos(a)) * (TAU - a) / rate
+      const t = (s.loopProgress - this.reversal) / (1 - this.reversal)
+      angle = (start * (1 + 2 * t) + slope * t) * (1 - t) ** 2
+    }
     const sinRadius = Math.sin(this.radius)
     const across = this.direction * sinRadius * Math.sin(angle)
     const dive = sinRadius * Math.cos(this.radius) * (1 - Math.cos(angle))
@@ -69,6 +91,6 @@ export class KiteLoop {
     s.kiteAngle = Math.asin(Math.max(-1, Math.min(1, s.ky))) / DEG
     s.kiteBank = this.bank + this.direction * angle
     const strength = this.kind === 'Megaloop' ? 19 : this.kind === 'Kiteloop' ? 12 : 3
-    return strength * Math.sin(angle / 2) ** 2
+    return strength * (this.contra ? 1.14 : 1) * Math.sin(angle / 2) ** 2
   }
 }

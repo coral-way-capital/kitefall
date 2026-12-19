@@ -154,3 +154,22 @@ export function gull() {
   }
   return bird.mesh('Gull').geometry
 }
+
+// Extended neck and trailing legs distinguish a cruising flamingo from a gull.
+export function flamingo() {
+  const bird = new Form()
+  const rose = 0xff8098, coral = 0xff3f65
+  bird.add(new THREE.IcosahedronGeometry(1).scale(0.42, 0.145, 0.135), rose)
+  bird.pipe([[0.23, 0, 0], [0.52, 0.09, 0], [0.89, 0.08, 0], [1.13, 0.15, 0]], 0.058, rose, 4)
+  bird.add(new THREE.IcosahedronGeometry(1).scale(0.14, 0.115, 0.10).translate(1.16, 0.14, 0), 0xffbcca)
+  bird.pipe([[1.25, 0.13, 0], [1.37, 0.08, 0], [1.38, -0.02, 0]], 0.044, graphite, 4)
+  for (const sign of [-1, 1]) {
+    bird.pipe([[-0.12, -0.052, sign * 0.04], [-1.32, -0.15, sign * 0.069]], 0.027, 0xfe5f84, 3)
+    bird.add(panel(8, 3, (u, v) => [
+      -0.32 - u * 0.17 + 0.55 * v * (1 - u ** 2) + 0.13 * Math.sin(u * Math.PI),
+      0.16 * Math.sin(Math.PI * u) - 0.09 * u,
+      1.14 * u * sign,
+    ]), (x, _, z) => x < -0.19 || Math.abs(z) > 0.97 ? 0x191626 : coral)
+  }
+  return bird.mesh('Flamingo').geometry
+}

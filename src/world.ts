@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { Ocean } from './ocean'
 import { Rider } from './rider'
+import { StartFlags } from './startflags'
+import { Fleet, type RemoteRider } from './fleet'
 import { Kite } from './kite'
 import { FollowCamera } from './camera'
 import { Spray } from './spray'
@@ -18,8 +20,12 @@ export class World {
   readonly course = new Course()
   readonly ghost = new PaceGhost()
   showGhost = true
+  competition = false
+  private flags?: StartFlags
   readonly renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
+  private fleet?: Fleet
+  rivals: RemoteRider[] = []
   private ocean: Ocean
   private rider: Rider
   private kite: Kite
@@ -84,7 +90,7 @@ export class World {
     this.hemisphere.color.setHex(evening ? 0xf6d9de : 0xdaf2ff)
     this.hemisphere.groundColor.setHex(evening ? 0x706077 : 0x76bfca)
     this.edge.intensity = evening ? 0.56 : 0.98
-    this.scene.fog = new THREE.FogExp2(this.ocean.horizon, { lagoon: 0.00105, cape: 0.00098, sunset: 0.00125 }[spot])
+    this.scene.fog = new THREE.FogExp2(this.ocean.horizon, { lagoon: 0.00105, cape: 0.00098, sunset: 0.00125, progreso: 0.00108 }[spot])
     this.coast.configure(spot)
     this.beach.configure(spot)
     this.traffic.configure(spot)
@@ -134,6 +140,34 @@ export class World {
     }
   }
 
+  /** Copy the fully rendered pose while the drawing buffer is still available.
+   * Results cards exclude other people's handles, regardless of race visibility. */
+  square(frames: Frame[], index: number, mode: CameraName) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1080
+    const { rivals, competition, showGhost } = this
+    this.resize()
+    try {
+      this.camera.reset()
+      this.camera.camera.aspect = 1
+      this.rivals = []
+      this.competition = this.showGhost = false
+      this.renderer.setSize(1080,1080,false)
+      this.draw(frames,index,mode,false)
+      canvas.getContext('2d')!.drawImage(this.canvas,0,0)
+      return canvas
+    } finally {
+      this.rivals = rivals
+      this.competition = competition
+      this.showGhost = showGhost
+      this.width = 0
+      this.resize()
+      this.camera.reset()
+      this.camera.camera.updateProjectionMatrix()
+      this.renderer.render(this.scene,this.camera.camera)
+    }
+  }
+
   draw(frames: Frame[], index: number, mode: CameraName, motion: boolean) {
     this.resize()
     const s = frames[index].state
@@ -143,11 +177,17 @@ export class World {
     this.kite.update(s, this.rider, this.size)
     this.camera.position(s, this.rider, mode, motion, this.ocean, this.course.visible, this.size)
     this.ocean.update(s.time, this.camera.camera, this.rider.group.position, this.kite.rig.position, s.wind)
+    if (this.competition && !this.flags) this.flags = new StartFlags(this.scene, this.ocean)
+    this.flags?.update(s, this.spot!, this.competition, this.camera.camera.position)
     this.coast.update(s)
     this.beach.update(s)
     this.traffic.update(s)
     this.course.draw(s)
     this.ghost.draw(s, this.course.visible && this.showGhost)
+    if (this.rivals.length) {
+      this.fleet ??= new Fleet(this.scene, this.ocean)
+      this.fleet.update(this.rivals, s, this.camera.camera, this.low)
+    } else this.fleet?.clear()
     this.spray.update(frames, index, this.canvas.height, this.spot === 'sunset', this.low)
     this.renderer.render(this.scene, this.camera.camera)
   }

@@ -42,6 +42,7 @@ uniform vec3 uKite;
 uniform float uTime;
 uniform float uTwilight;
 uniform float uStorm;
+uniform float uGulf;
 uniform float uWind;
 varying vec3 vPoint;
 varying vec3 vSlope;
@@ -106,6 +107,12 @@ void main() {
   float shoal = smoothstep(0.24, 0.77, dot(sediment, vec4(0.50, 0.22, 0.22, 0.06)));
   float deep = smoothstep(65.0, 194.0, distanceToEye);
   vec3 volume = mix(uDeep, uShallow, (0.28 + 0.72 * shoal) * (1.0 - 0.87 * deep));
+  // Wind-cut sandbars lie below a broad light-green shelf at El Playón.
+  if (uGulf > 0.5) {
+    float ridges = sin(bed.y * 0.22 + bed.x * 0.042 + sediment.b * 7.0);
+    float shallows = smoothstep(0.30, 0.86, sediment.r + ridges * 0.115 + 0.22 * sediment.g);
+    volume = mix(volume, vec3(0.27, 0.92, 0.71), (0.07 + 0.40 * shallows) * (1.0 - deep));
+  }
   float sunSlope = dot(normal, uSun);
   float shade = 0.85 + 2.6 * (sunSlope - uSun.y) + (swell.b + chop.b) * 0.22;
   volume *= clamp(shade, 0.32, 1.66);

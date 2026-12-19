@@ -44,6 +44,10 @@ export class Batch {
     this.motion = -1
   }
 
+  flag() {
+    this.motion = -3
+  }
+
   lantern(active: boolean) {
     this.motion = active ? -2 : 0
   }
@@ -132,6 +136,11 @@ export function shoreMaterial() {
           float gust = uTime * 2.7 + pivot.x * 0.093 + sin(pivot.x);
           float tip = smoothstep(pivot.y - 9.5, pivot.y + 1.5, p.y);
           p.xz += vec2(0.32, -0.46) * tip * (sin(gust) + 0.29 * sin(gust * 2.27));
+        } else if (pivot.z == -3.0) {
+          float sheet = p.x - pivot.x;
+          float gust = 0.82 * sheet - 4.6 * uTime;
+          p.z += sheet * 0.087 * sin(gust);
+          p.y += sheet * 0.035 * cos(gust * 1.36);
         }
         // Wrap each building as a unit. Use the same fade as the terrain.
         p.x += floor(0.5 + (uRiderX - pivot.x) / uPeriod) * uPeriod;

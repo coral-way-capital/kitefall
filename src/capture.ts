@@ -10,7 +10,7 @@ export function videoType() {
   return mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || ''
 }
 
-function download(blob: Blob, name: string) {
+export function download(blob: Blob, name: string) {
   const link = document.createElement('a')
   const suffix = blob.type.includes('png') ? 'png' : blob.type.includes('mp4') ? 'mp4' : 'webm'
   link.download = 'Kitefall-' + name.replace(/[^a-z0-9]+/gi, '-') + '.' + suffix

@@ -1,8 +1,14 @@
 # Kitefall artwork
 
-The built-in ImageGen tool created the original title screen illustration. The game loads the optimized [WebP artwork](src/breakwater.webp). Only the main menu uses this illustration.
+The built-in ImageGen tool created the original title screen illustration. The game loads the optimized [WebP artwork](src/breakwater.webp). The main menu and the game's link preview use this illustration.
 
-The other three WebP files are stills of the playable Three.js environments. They appear in the spot picker. All riders, kites, boards, waves, shores and effects in the game render in 3D. No footage from another creator appears in the game.
+The four spot thumbnails are stills of the playable Three.js environments. They appear in the spot picker, World Tour and multiplayer. All riders, kites, boards, waves, shores and effects in the game render in 3D. No footage from another creator appears in the game.
+
+## Partner credits
+
+The game uses the horizontal and mark-only variants of the Coral Way Capital Double Echo from the [official brand guide](https://coralwaycapital.com/brand/). It uses the [Instituto Tropical](https://static.wixstatic.com/media/23f04e_f46311bacf41477e83f02847089f76ac~mv2.png) and [Yuckite](https://static.wixstatic.com/media/23f04e_1ab2be35b8934bd69e8362ff2df49e06~mv2.png) marks published on [Yuckite’s site](https://www.yuckite.com/nosotros). The Instituto Tropical image is resized proportionally for the web. These marks identify the game’s sponsors. Their respective owners retain their rights.
+
+The link preview and the gameplay trailer use the game's own title composition. The Progreso screenshot comes from a private multiplayer test. The four-rider race in the trailer uses World Tour rivals. All ride cards draw from the recorded simulation on the player’s own device.
 
 ## Final generation prompt
 

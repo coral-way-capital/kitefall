@@ -6,3 +6,10 @@ dist/
 /Kitefall.mp4
 /Kitefall.zip
 /Kitefall.html
+
+/server/game.bundle.mjs
+/data/
+/.preview/
+/.stage/
+/playwright-report/
+/test-results/

@@ -1,0 +1,149 @@
+:root { --book-width: clamp(299px, 27vw, 452px) }
+.school-panel { padding-inline: clamp(12px, 1.85vw, 38px) }
+.school-panel .panel-top { margin-bottom: 13px; gap: 10px }
+.school-panel .progress-label { white-space: nowrap; font-size: 12px }
+.school-panel .tabs { margin-bottom: 10px }
+#lesson-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 6px }
+.find-trick { flex: 1; position: relative }
+.find-trick input { padding: 10px 9px 10px 33px; font-size: 13px; margin: 0; height: 36px; font-weight: 540 }
+.find-trick input::placeholder { color: #aec6d9 }
+.find-trick .icon { position: absolute; top: 50%; transform: translateY(-50%); left: 10px; color: var(--soft); width: 15px; height: 15px; pointer-events: none }
+.lesson-filter {
+  display: grid; place-items: center; height: 36px; width: 36px; flex: none;
+  background: #ffffff08; border: 1px solid var(--rule); border-radius: 5px; font-size: 13px;
+}
+.lesson-filter:hover, .lesson-filter[aria-pressed=true] { color: var(--lime); border-color: var(--lime) }
+.lesson-filter[aria-pressed=true] .icon, .lesson .icon:first-of-type:not(:last-child) { fill: currentColor }
+.school-panel #lessons { min-height: 68px; margin: 2px -5px 2px 0; padding: 0 5px 0 0 }
+.lesson { font-size: clamp(13px,1.04vw,17px); min-height: 42px; padding: 8px 11px; gap: 8px; margin-bottom: 1px }
+.lesson span { margin-right: auto }
+.lesson .icon { width: 15px }
+.division { display: flex; align-items: center; gap: 8px; padding: 13px 7px 9px; color: var(--soft); font-size: 10px; letter-spacing: .11em; text-transform: uppercase }
+.division::before { content: ''; order: 1; flex: 1; height: 1px; background: var(--rule) }
+.division span { order: 2; letter-spacing: .015em }
+.empty-book { display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 13px; line-height: 1.6; align-items: center; padding: 15px 10px }
+.difficulty { display: flex; gap: 2px; color: var(--teal); flex: none }
+.difficulty i { height: 11px; width: 3px; background: currentColor; transform: skewX(-10deg) }
+.lesson.active .difficulty { color: var(--ink) }
+.difficulty[data-level="1"] i:nth-child(n+2), .difficulty[data-level="2"] i:nth-child(n+3), .difficulty[data-level="3"] i:nth-child(n+4) { opacity: .2 }
+.difficulty[data-level="3"] { color: var(--gold) }
+.difficulty[data-level="4"] { color: #ff876a }
+.chord { display: inline-flex; align-items: center; gap: 3px }
+#tip .joint, .joint { font-style: normal; color: var(--soft); font-size: 11px }
+#demo-action .joint { margin: 0 4px 0 1px; color: white }
+#demo-action small { font-size: .83em; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap }
+#tip kbd.active { background: var(--lime); color: var(--ink) }
+#beat-markers { position: absolute; bottom: 8px; left: 0; right: 0; height: 15px; z-index: 2; pointer-events: none }
+#beat-markers button {
+  position: absolute;
+  pointer-events: auto;
+  border-radius: 2px; height: 5px;
+  background: var(--teal);
+  min-width: 6px;
+  border: 1px solid #0001;
+  box-shadow: 0 0 2px #04182f;
+}
+#beat-markers button::before { content: ''; position: absolute; inset: -2px 0 -1px }
+#beat-markers button:hover { height: 7px; background: var(--paper) }
+#demo-seek { height: 13px }
+#pin-lesson { border-radius: 30px; width: 30px; height: 30px; font-size: 11px }
+#recipe { column-gap: 3px }
+#recipe .icon { width: 10px }
+#lesson-name { font-size: clamp(22px, 2vw, 33px) }
+#touch-right { grid-template-columns: repeat(4, 1fr) }
+#touch-right [data-hold=back] { order: 1 }
+#touch-right [data-hold=front] { order: 2 }
+#touch-right [data-hold=grab] { order: 3 }
+#touch-right [data-hold=boardOff], #touch-pass { order: 4 }
+#touch-right [data-hold=spinBack] { order: 5 }
+#touch-right [data-hold=spinFront] { order: 6 }
+#touch-right [data-hold=loop] { order: 7 }
+#touch-edge { order: 8 }
+#touch-right .spin-key { color: var(--teal); border-color: #87ffef77 }
+#touch-right .spin-key.held { color: var(--ink) }
+#game.touch #ride-guide { max-width: 35%; left: 47% }
+@media (max-width:1090px) and (min-aspect-ratio:4/5) {
+  #touch-right button { width: clamp(39px,5.85vw,61px); height: clamp(40px,5.6vw,59px) }
+  #game.touch #ride-guide { max-width: 32%; left: 46% }
+  #game.touch #tip { font-size: 11px }
+}
+@media (max-aspect-ratio:4/5) {
+  #game[data-page=school] #world { height: 40% }
+  #school { grid-template-rows: 40% max-content minmax(0,1fr) }
+  .school-panel { padding: 8px 14px 6px }
+  .school-panel .tabs { margin: 0 0 6px }
+  .school-panel .tabs button { min-height: 29px }
+  .school-panel .panel-top { margin-bottom: 0 }
+  .school-panel .panel-top h2 { font-size: 19px }
+  .school-panel .panel-top .square { --toolbar: 32px }
+  .demo-toolbar { --toolbar: 32px; gap: 4px }
+  .demo-toolbar .tag { padding-inline: 10px }
+  #lesson-tools { gap: 6px; margin-bottom: 2px }
+  .find-trick input { height: 31px; font-size: 16px; padding-block: 4px }
+  .lesson-filter { width: 31px; height: 31px }
+  .lesson { min-height: 37px }
+  .division { padding: 8px 7px 4px }
+  .lesson-details { max-height: 31vh; padding: 10px 16px }
+  .lesson-line { gap: 4px 9px }
+  #lesson-name { font-size: clamp(16px, 4.8vw, 22px) }
+  #instruction { margin: 5px 0 9px; line-height: 1.35 }
+  #pin-lesson { height: 23px; width: 23px }
+  #practice { min-height: 34px }
+  #touch-right { grid-template-columns: repeat(3, 1fr) }
+  #touch-right button { width: clamp(39px, 11.9vw, 59px); height: clamp(38px, 10.6vw, 54px) }
+  #touch #touch-edge { width: 100%; grid-column: span 2 }
+  #game.touch #ride-guide { left: 50%; max-width: 88%; bottom: max(22%,calc(34vw + 30px + env(safe-area-inset-bottom))) }
+  #game.touch #window, #game.touch #speed { bottom: max(30%,calc(34vw + 98px + env(safe-area-inset-bottom))) }
+  #game.touch #air-stats { top: 39% }
+}
+@media (max-aspect-ratio:4/5) and (max-height: 630px) {
+  #school { grid-template-rows: 36% max-content minmax(0,1fr) }
+  #game[data-page=school] #world { height: 36% }
+  .school-panel .tabs { margin: 0 0 3px }
+  .lesson-details { max-height: 31vh }
+  .school-panel .progress-label { font-size: 10px }
+  .lesson { font-size: 12px; min-height: 33px }
+  #instruction { font-size: 11px }
+}
+@media (max-height:620px) and (min-aspect-ratio:4/5) {
+  :root { --book-width: clamp(215px, 31vw, 270px) }
+  .school-panel .panel-top { margin-bottom: 5px }
+  .school-panel .panel-top h2 { font-size: 20px }
+  .school-panel .tabs { margin: 0 0 5px }
+  .school-panel .progress-label { font-size: 10px }
+  .school-panel .text-btn { display: none }
+  .find-trick input { height: 29px; font-size: 11px; padding-left: 24px }
+  .find-trick .icon { left: 5px }
+  .lesson-filter, #pin-lesson { height: 28px; width: 28px; font-size: 11px }
+  .lesson { min-height: 31px; font-size: 12px }
+  .division { padding: 8px 5px }
+  #lesson-name { font-size: 19px }
+  #recipe .icon { width: 8px }
+  #tip kbd { font-size: 10px }
+  #game.touch #ride-guide { max-width: 31%; left: 45% }
+}
+@media (min-aspect-ratio:4/5) and (max-width:680px) {
+  #game.touch #ride-guide { left: 50%; max-width: 55%; bottom: 36% }
+  #game.touch #window, #game.touch #speed { display: none }
+  #game.touch #edge-charge { font-size: 10px }
+  #game.touch #tip { display: none }
+}
+@media (max-width:355px) {
+  .school-panel .panel-top h2 { font-size: 16px }
+  .lesson-line { gap: 3px 6px }
+  #demo-action { font-size: 11px }
+}
+
+.new-move {
+  display:flex; gap:.5em; align-items:center; width:fit-content; padding:8px 11px; justify-self:start;
+  pointer-events:auto; color:var(--ink); background:var(--lime); font-size:12px; font-weight:760; margin:8px 0 1px;
+  border-radius:5px; min-height:32px;
+}
+.new-move:hover { background:white }
+.stamp-note { line-height:1.4; max-width:33ch }
+#training span { flex-wrap:wrap }
+#training .chord { flex-wrap:nowrap }
+#training .new-move { margin-top:4px }
+@media(max-height:520px) {
+  #training .new-move,.stamp-name~.new-move { font-size:11px; min-height:28px; padding:5px 7px }
+}

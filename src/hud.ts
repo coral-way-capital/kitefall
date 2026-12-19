@@ -1,7 +1,8 @@
+import { icon } from './icons'
 import { formatTime, modes, number } from './catalog'
 import type { Device, Trick } from './catalog'
 import { caps, displaySpeed, el, label, visible } from './menu'
-import { icon } from './icons'
+import { coach, demoSignal, sequence } from './school/cues'
 import type { RideState, Landing } from './sim'
 import type { Session, Settings } from './session'
 import type { Frame } from './film'
@@ -66,49 +67,10 @@ function drawWindow(ctx: CanvasRenderingContext2D, s: RideState) {
   ctx.restore()
 }
 
-export function recipe(trick: Trick, device: Device, frame?: Frame) {
-  const held = new Set<string>()
-  if (frame) {
-    const { input, state } = frame
-    if (input.edge) held.add('edge')
-    if (input.loop || state.loopProgress) held.add('loop')
-    if (state.unhooked) held.add('unhook')
-    if (input.grab) held.add('grab')
-    if (input.pass || state.passProgress) held.add('pass')
-    if (input.boardOff) held.add('boardOff')
-    if (input.roll) held.add(input.roll > 0 ? 'front' : 'back')
-  }
-  return trick.actions.map((a, index) => {
-    let active = held.has(a)
-    if (frame && (a === 'pass' || a === 'loop') && trick.actions.indexOf(a) !== trick.actions.lastIndexOf(a)) {
-      const { state, input } = frame
-      const second = a === 'pass' ? state.passes > 0 || state.passProgress > 0.36 : state.loops > 0 || state.loopProgress > 0.7
-      active = !!input[a] && second === (index === trick.actions.lastIndexOf(a))
-    }
-    return caps(a, device, active)
-  }).join(icon('next'))
-}
-
 export function showDemo(frame: Frame, trick: Trick, device: Device, progress: number) {
-  const { input, state } = frame
-  const tag = (name: string, text: string) => `<div>${caps(name, device)} ${device === 'touch' && ['unhook', 'loop', 'grab'].includes(name) ? '' : text}</div>`
-  const active: string[] = []
-  if (state.unhooked && state.time < 0.83) active.push(tag('unhook', 'Unhook'))
-  if (input.edge) active.push(tag('edge', 'Hold edge'))
-  if (state.phase === 'air' && state.airTime < 0.3) active.push(tag('edge', 'Release'))
-  if (trick.id === 'double' && input.loop) active.push(tag('loop', state.airTime > 1 ? 'Loop again' : 'Loop'))
-  else if (trick.id !== 'double' && (input.loop || state.loopProgress)) active.push(tag('loop', 'Loop'))
-  else if (trick.id === 'late' && state.loops && state.phase === 'air' && !state.roll) active.push('Catch')
-  if (input.roll || Math.abs(Math.sin(state.roll * 0.5)) > 0.07) {
-    active.push(state.roll < 0 ? tag('back', 'Back roll') : tag('front', 'Front roll'))
-  }
-  if (trick.id === 'double-pass' && input.pass) active.push(tag('pass', state.airTime > 0.4 ? 'Pass again' : 'First pass'))
-  else if (trick.id !== 'double-pass' && (input.pass || state.passProgress)) active.push(tag('pass', 'Handle pass'))
-  if (input.grab) active.push(tag('grab', 'Grab'))
-  if (input.boardOff) active.push(tag('boardOff', 'Board off'))
-  if (state.phase === 'ride' && state.peak > 0) active.push('Ride away')
-  html('demo-action', active.join(''))
-  html('recipe', recipe(trick, device, frame))
+  const time = frame.state.time - 85 / 60
+  html('demo-action', demoSignal(trick, device, time, frame.state))
+  html('recipe', sequence(trick, device, time))
   scale('demo-level', progress)
 }
 
@@ -122,33 +84,6 @@ function html(id: string, value: string) {
 
 function scale(id: string, n: number) {
   el(id).style.transform = `scaleX(${Math.min(1, Math.max(0, n))})`
-}
-
-function coach(s: RideState, lesson: Trick, device: Device) {
-  const { id, actions } = lesson
-  const tap = (button: string, text: string) => caps(button, device) + ' ' + text
-  const repeat = id === 'double' && s.loops < 2
-  if (s.boardOff > 0 && s.vy < 0) return 'Release ' + caps('boardOff', device) + ' to put the board on'
-  if (s.vy < 0 && s.y < (s.unhooked ? 0.9 : 3.2)) return 'Level out for landing'
-  if (id === 'heli') {
-    if (s.vy > -0.45) return 'Wait for the descent'
-    if (!s.helis && !s.loopProgress) return tap('loop', 'Heliloop now')
-  }
-  if (id !== 'heli' && actions.includes('loop') && !s.loopProgress && (!s.loops || repeat)) {
-    return tap('loop', s.loops ? 'Second loop' : 'Loop now')
-  }
-  if (id === 'late' && !s.loops) return 'Wait for the catch'
-  if (actions.includes('back') && !s.roll) return tap('back', 'Tap for a back roll')
-  if (actions.includes('front') && !s.roll) return tap('front', s.unhooked ? 'Start the S-bend' : 'Tap for a front roll')
-  if (id === 'double-pass' && !s.passes && s.passProgress > 0.25) return tap('pass', 'Tap again for the second pass')
-  if (actions.includes('pass') && !s.passes && !s.passProgress) {
-    return tap('pass', 'Pass the bar')
-  }
-  if (id === 'grab') return s.vy < 0 ? 'Release the grab' : 'Hold ' + tap('grab', 'for a tail grab')
-  if (id === 'board' && !s.boardRemoved) return 'Hold ' + tap('boardOff', 'to take the board off')
-  if (s.loopProgress) return s.loopProgress < 0.55 ? 'Power stroke' : 'Kite climbing'
-  if (s.passProgress) return 'Bar at the hip'
-  return s.vy > 0 ? 'Keep your balance' : 'Spot your landing'
 }
 
 function hint(s: RideState, session: Session, device: Device, assist: boolean, goal?: Trick) {
@@ -181,6 +116,8 @@ function hint(s: RideState, session: Session, device: Device, assist: boolean, g
   if (device === 'touch') return 'Hold Edge, then release at full power'
   return `${key('steer')} Carve${join}${key('edge')} Jump${join}${key('unhook')} Unhook${join}${key('tack')} Turn`
 }
+
+const continueLesson = `<button data-do="practice-next" class="new-move" title="Practice another trick (Y)">Next trick ${icon('right')}</button>`
 
 export class Instruments {
   private dial = el<HTMLCanvasElement>('dial').getContext('2d')!
@@ -226,8 +163,10 @@ export class Instruments {
     stamp.innerHTML = `
       <small>${quality}</small><div class="stamp-name">${event.name}</div>
       <div class="stamp-score">${points}${stats}</div>
-      ${note ? '<div class="stamp-note">' + note + '</div>' : ''}`
-    this.stampUntil = session.elapsed + (failed ? 2.6 : 3)
+      ${note ? '<div class="stamp-note"></div>' : ''}
+      ${matched ? continueLesson : ''}`
+    if (note) stamp.querySelector('.stamp-note')!.textContent = note
+    this.stampUntil = session.elapsed + (practice ? 4.5 : failed ? 2.6 : 3)
   }
 
   update(s: RideState, session: Session, settings: Settings, device: Device, replay: boolean,
@@ -268,7 +207,7 @@ export class Instruments {
     visible('trick', flying && !cross)
     visible('training', Boolean(practice) && !flying && !stamp)
     if (practice && !flying) {
-      html('training', `<b>${this.learned ? '✓ ' : ''}${practice.name}</b><span>${recipe(practice, device)}</span>`)
+      html('training', `<b>${this.learned ? '✓ ' : ''}${practice.name}</b><span>${sequence(practice, device)}</span>${this.learned && !charging ? continueLesson : ''}`)
     }
     if (session.mode !== 'free') {
       el('timer').classList.toggle('urgent', session.remaining < 15)

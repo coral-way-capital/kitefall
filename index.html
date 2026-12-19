@@ -4,7 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#06172b" />
-    <meta name="description" content="Kitefall, a 3D kiteboarding game. Ride three spots, learn powered tricks and put together your best big-air or freestyle heat." />
+    <meta name="description" content="Kitefall, a 3D kiteboarding game. Ride four spots, learn powered tricks and put together your best big-air or freestyle heat." />
+    <meta property="og:title" content="Kitefall · Kiteboarding" />
+    <meta property="og:description" content="Send a megaloop, master unhooked passes, and challenge friends in real-time kiteboarding heats." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://coralwaycapital.com/kitefall/poster.webp" />
+    <meta name="referrer" content="no-referrer" />
     <title>Kitefall · Kiteboarding</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%2308172a' rx='8'/%3E%3Cpath d='M5 24 35 5 24 35 19 21Z' fill='%23ddff38'/%3E%3C/svg%3E" />
   </head>
@@ -22,6 +27,7 @@
             <i data-icon="down"></i>
           </button>
           <div class="toolbar">
+            <button class="square" data-do="kit" aria-label="Gear studio" title="Gear studio (G)"><i data-icon="kit"></i></button>
             <button class="square" data-do="sound" aria-label="Mute audio" title="Mute audio (M)"><i data-icon="sound"></i></button>
             <button class="square" data-do="settings" aria-label="Settings" title="Settings"><i data-icon="settings"></i></button>
             <button class="square" data-do="fullscreen" aria-label="Full screen" title="Full screen"><i data-icon="fullscreen"></i></button>
@@ -32,13 +38,19 @@
           <div class="brand-line" aria-hidden="true"><b></b>Kiteboarding<b></b></div>
           <nav id="disciplines" aria-label="Start a session"></nav>
         </div>
+        <button class="partner-credit" data-do="sponsor" aria-label="Our sponsors · Coral Way Capital, Instituto Tropical and Yuckite">
+          <span>Presented by</span><img src="./src/brand/double-echo-horizontal-dark.svg" alt="Coral Way Capital"/>
+          <b>Instituto Tropical<i></i>Yuckite</b>
+        </button>
         <footer class="menu-footer">
+          <button class="text-btn" data-do="tour"><i data-icon="map"></i>World Tour</button>
           <button class="text-btn" data-do="book"><i data-icon="book"></i>Trick book</button>
           <button class="text-btn" data-do="records"><i data-icon="trophy"></i>Records</button>
           <button class="text-btn" data-do="controls"><i data-icon="controls"></i>Controls</button>
         </footer>
       </section>
 
+      <section id="kit" hidden aria-label="Gear studio"></section>
       <section id="hud" hidden aria-label="Ride instruments">
         <div class="top-shade"></div>
         <div class="bottom-shade"></div>
@@ -78,8 +90,14 @@
         <div id="trick" hidden></div>
         <div id="result-stamp" hidden aria-live="polite"></div>
         <div id="training" hidden></div>
+        <button id="field" data-do="expand-field" title="Full standings" hidden></button>
+        <div id="competition-note" hidden></div>
+        <div id="live-move" hidden></div>
+        <button id="practice-speed" class="tag" data-do="practice-speed" hidden>1×</button>
+        <button id="spectate" class="tag" data-do="spectate" hidden></button>
       </section>
 
+      <div id="count-in" hidden role="status"></div>
       <aside id="touch" hidden aria-label="Touch controls">
         <div id="stick"><span></span></div>
         <div id="touch-left">
@@ -87,6 +105,8 @@
           <button data-hold="unhook" id="touch-unhook">Unhook</button>
         </div>
         <div id="touch-right">
+          <button data-hold="spinBack" class="spin-key" aria-label="Backside spin">BS</button>
+          <button data-hold="spinFront" class="spin-key" aria-label="Frontside spin">FS</button>
           <button data-hold="back">Back</button><button data-hold="front">Front</button>
           <button data-hold="grab">Grab</button>
           <button data-hold="boardOff" id="touch-off">Off</button>
@@ -97,9 +117,12 @@
       <section id="replay" hidden aria-label="Instant replay">
         <div class="top-shade"></div>
         <div class="bottom-shade"></div>
-        <div class="replay-title"><span class="eyebrow">Instant replay</span><h2 id="film-name"></h2></div>
+        <div class="replay-title"><span class="eyebrow" id="replay-kind">Instant replay</span><h2 id="film-name"></h2></div>
         <div class="toolbar hud-bar">
-          <button class="square" data-do="save" title="Save replay" aria-label="Save replay"><i data-icon="download"></i></button>
+          <button class="square" id="past-cue" data-do="past-cue" title="Previous highlight" aria-label="Previous highlight" hidden><i data-icon="back"></i></button>
+          <button class="square" id="next-cue" data-do="next-cue" title="Next highlight" aria-label="Next highlight" hidden><i data-icon="right"></i></button>
+          <button class="square" id="director" data-do="director" title="Automatic replay edit (D)" aria-label="Director"><i data-icon="video"></i></button>
+          <button class="square" id="film-save" data-do="save" title="Save replay" aria-label="Save replay"><i data-icon="download"></i></button>
           <button class="square" data-do="recenter" title="Reset view" aria-label="Reset view"><i data-icon="focus"></i></button>
           <button class="square" data-do="camera" title="Change camera (C)" aria-label="Change camera"><i data-icon="camera"></i></button>
           <button class="square" data-do="close" title="Close replay (Esc)" aria-label="Close replay"><i data-icon="close"></i></button>
@@ -124,6 +147,11 @@
             <span class="progress-label" id="learned"></span>
           </div>
           <div id="groups" class="tabs"></div>
+          <div id="lesson-tools">
+            <label class="find-trick"><i data-icon="search"></i><input id="lesson-search" type="search" placeholder="Search all tricks" aria-label="Search all tricks" autocapitalize="off" autocomplete="off" maxlength="55" /></label>
+            <button class="lesson-filter" data-do="show-pins" title="Show saved tricks" aria-label="Show saved tricks"><i data-icon="star"></i></button>
+            <button class="lesson-filter" data-do="show-missing" title="Show unlanded tricks" aria-label="Show unlanded tricks"><i data-icon="filter"></i></button>
+          </div>
           <div id="lessons"></div>
           <button data-do="controls" class="text-btn"><i data-icon="controls"></i>Controls</button>
         </aside>
@@ -134,13 +162,14 @@
             <button data-do="camera" class="square" aria-label="Change preview camera" title="Change camera"><i data-icon="camera"></i></button>
           </div>
           <div id="demo-action"></div>
+          <div id="beat-markers"></div>
           <div class="demo-progress"><div id="demo-level"></div>
             <input type="range" id="demo-seek" min="0" max="100" value="0" aria-label="Demonstration position" />
           </div>
         </div>
         <div class="lesson-details">
           <div>
-            <div class="lesson-line"><h3 id="lesson-name"></h3><div id="recipe"></div></div>
+            <div class="lesson-line"><h3 id="lesson-name"></h3><button data-do="pin-lesson" class="lesson-filter" id="pin-lesson" title="Save trick" aria-label="Save trick"><i data-icon="star"></i></button><div id="recipe"></div></div>
             <p id="instruction"></p>
           </div>
           <button data-do="practice" class="primary" id="practice">Practice <i data-icon="right"></i></button>

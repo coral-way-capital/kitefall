@@ -5,6 +5,22 @@ import type { RideState } from './sim'
 import { gear } from './catalog'
 import type { Gear } from './catalog'
 
+export function lineLength(size: number) {
+  return 21 + (size - 9) * .42
+}
+
+/** Transport the wing across the wind window without a pole at twelve.
+ * The camera, canopy and remote racers all use this same moving frame. */
+export function kiteAxes(s: RideState, axis: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3) {
+  axis.set(s.kx, s.ky, s.kz).normalize()
+  const bank = s.kiteBank + .025 * Math.sin(3.8 * s.time)
+  const c = Math.cos(bank), d = Math.sin(bank)
+  const dot = c * axis.x + d * axis.y
+  const offset = dot / Math.max(.001, 1 - axis.z)
+  x.set(c - offset * axis.x, d - offset * axis.y, dot).normalize()
+  y.crossVectors(axis, x).normalize()
+}
+
 // u travels from wingtip to wingtip. v travels from the inflated nose
 // to the scalloped trailing edge. The local +Z axis points along the lines.
 function surface(u: number, v: number) {
@@ -49,11 +65,13 @@ export function canopyGeometry(columns = 64, rows = 12) {
   return fabric
 }
 
-function canopyPrint(style: Gear) {
+function canopyPrint(style: Gear, scale = 1) {
+  if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
-  canvas.width = 1536
-  canvas.height = 384
+  canvas.width = 1536 * scale
+  canvas.height = 384 * scale
   const ctx = canvas.getContext('2d')!
+  ctx.scale(scale, scale)
   const ink = '#101a24'
   const white = '#fff9df'
   const [primary, light, shadow] = gear[style]
@@ -101,17 +119,70 @@ function canopyPrint(style: Gear) {
     ctx.fillStyle = 'rgba(255,255,255,0.22)'
     ctx.fillRect(i * 76.8 + 3, 0, 2, 384)
   }
+  // Ripstop weave, reinforced panels and contrasting port/starboard patches.
+  ctx.fillStyle = 'rgba(255,244,218,.062)'
+  for (let i = 0; i < 1536; i += 8) ctx.fillRect(i, 0, .72, 384)
+  for (let i = 0; i < 384; i += 8) ctx.fillRect(0, i, 1536, .72)
+  for (let i = 0; i < 20; i++) {
+    const x = i * 76.8
+    shape([x, 366, x + 38.4, 331, x + 76.8, 366], 'rgba(15,22,34,.17)')
+  }
+  ctx.lineWidth = 1.4
+  ctx.strokeStyle = 'rgba(254,252,239,.49)'
+  ctx.setLineDash([4, 2])
+  ctx.strokeRect(6, 10, 1524, 363)
+  ctx.font = 'bold 13px sans-serif'
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? 8 : 1494
+    ctx.fillStyle = side < 0 ? '#f83823' : '#dcf739'
+    ctx.fillRect(x, 26, 34, 104)
+    ctx.fillStyle = white
+    ctx.save()
+    ctx.translate(x + 21, 147)
+    ctx.rotate(Math.PI / 2)
+    ctx.fillText('KF  /  FREESTYLE', 0, 0)
+    ctx.restore()
+  }
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   return texture
 }
 
-function inflatedFrame() {
+function inflatedFrame(compact = false) {
   const parts: THREE.BufferGeometry[] = []
+  function tube(points: THREE.Vector3[], stations: number, radius: number, sides: number, nose: boolean) {
+    const path = new THREE.CatmullRomCurve3(points)
+    const tube = new THREE.TubeGeometry(path, stations, radius, sides, false)
+    const positions = tube.attributes.position
+    const center = new THREE.Vector3()
+    const p = new THREE.Vector3()
+    const colors: number[] = []
+    const dark = new THREE.Color(0x10131d)
+    const webbing = new THREE.Color(0x283445)
+    const stitch = new THREE.Color(0xabb7c1)
+    for (let i = 0; i <= stations; i++) {
+      const t = i / stations
+      const end = Math.abs(t - .5) * 2
+      // Inflated tubes narrow at the wingtips and toward the trailing edge.
+      const taper = nose ? 1.1 - .54 * end ** 2.5 : 1.2 - .83 * t
+      const join = nose ? Math.abs(Math.round(t * 6) - t * 6) < .08 : i < 2 || i === stations - 1
+      const band = !compact && nose && (i === 6 || i === stations - 6)
+      const color = band ? stitch : join ? webbing : dark
+      path.getPointAt(t, center)
+      for (let j = 0; j <= sides; j++) {
+        const k = i * (sides + 1) + j
+        p.fromBufferAttribute(positions, k).sub(center).multiplyScalar(taper * (join ? 1.04 : 1)).add(center)
+        positions.setXYZ(k, p.x, p.y, p.z)
+        colors.push(color.r, color.g, color.b)
+      }
+    }
+    tube.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+    parts.push(tube)
+  }
   const nose: THREE.Vector3[] = []
   for (let i = 0; i <= 64; i++) nose.push(surface(i / 32 - 1, 0))
-  parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(nose), 64, 0.105, 9, false))
+  tube(nose, compact ? 28 : 96, .105, compact ? 5 : 11, true)
   for (const u of [-1, -0.66, -0.33, 0, 0.33, 0.66, 1]) {
     const path: THREE.Vector3[] = []
     for (let j = 0; j <= 12; j++) {
@@ -120,16 +191,33 @@ function inflatedFrame() {
       p.z -= 0.041 * Math.cos(1.47 * u)
       path.push(p)
     }
-    parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path), 12, u === 0 ? 0.06 : 0.04, 7, false))
+    tube(path, compact ? 4 : 12, u === 0 ? .06 : .04, compact ? 4 : 7, false)
   }
   return mergeGeometries(parts)
 }
 
+/** One set of sails and one print per team color, shared across a race. */
+export class RaceSails {
+  readonly sail = canopyGeometry(28, 6)
+  readonly frame = inflatedFrame(true)
+  private readonly maps = new Map<Gear, THREE.CanvasTexture | null>()
+
+  texture(style: Gear) {
+    if (!this.maps.has(style)) this.maps.set(style, canopyPrint(style, .5))
+    return this.maps.get(style) ?? null
+  }
+}
+
 export class Kite {
   readonly rig = new THREE.Group()
+  readonly lines: THREE.LineSegments
+  readonly canopy: THREE.Mesh
   private readonly fabric = new THREE.MeshBasicMaterial({
-    map: canopyPrint('Coral'), side: THREE.DoubleSide, vertexColors: true,
+    side: THREE.DoubleSide, vertexColors: true,
   })
+  private readonly clock = { value: 0 }
+  private readonly flutter = { value: 0 }
+  private style: Gear = 'Coral'
   private readonly axis = new THREE.Vector3()
   private readonly x = new THREE.Vector3()
   private readonly y = new THREE.Vector3()
@@ -141,10 +229,26 @@ export class Kite {
   private readonly bridles = [new THREE.Vector3(-1.84, -0.28, -3.35), new THREE.Vector3(1.84, -0.28, -3.35)]
   private readonly fork = new THREE.Vector3()
 
-  constructor(scene: THREE.Scene) {
-    const sail = new THREE.Mesh(canopyGeometry(), this.fabric)
-    const ribs = new THREE.Mesh(inflatedFrame(), new THREE.MeshStandardMaterial({
-      color: 0x10131d, roughness: 0.52, metalness: 0.08,
+  constructor(scene: THREE.Object3D, private readonly shared?: RaceSails) {
+    this.fabric.map = shared ? shared.texture(this.style) : canopyPrint(this.style)
+    const sail = this.canopy = new THREE.Mesh(shared?.sail ?? canopyGeometry(), this.fabric)
+    this.fabric.onBeforeCompile = shader => {
+      shader.uniforms.uSailTime = this.clock
+      shader.uniforms.uLuff = this.flutter
+      shader.vertexShader = 'uniform float uSailTime, uLuff;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', /* glsl */ `
+          vec3 transformed = position;
+          float span = (uv.x - 0.5) * 6.2831853;
+          float cell = sin(span * 3.0);
+          float aft = 1.0 - uv.y;
+          float flap = sin(5.0 * span + 11.3 * uSailTime + 8.0 * aft)
+                     + 0.45 * sin(19.0 * span - 21.1 * uSailTime);
+          transformed.z += uLuff * cell * cell * aft * aft * flap;
+        `)
+    }
+    if (!this.fabric.map) this.fabric.color.set(gear[this.style][0])
+    const ribs = new THREE.Mesh(shared?.frame ?? inflatedFrame(), new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.52, metalness: 0.08,
     }))
     const bridlePoints: THREE.Vector3[] = []
     for (const [i, direction] of [-1, 1].entries()) {
@@ -165,7 +269,7 @@ export class Kite {
     this.cable = new THREE.BufferAttribute(new Float32Array(colors.length), 3).setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('position', this.cable)
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
-    const lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+    const lines = this.lines = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
       vertexColors: true, transparent: true, opacity: 0.79, depthWrite: false,
     }))
     lines.frustumCulled = false
@@ -175,8 +279,11 @@ export class Kite {
   }
 
   setStyle(style: Gear) {
-    this.fabric.map?.dispose()
-    this.fabric.map = canopyPrint(style)
+    if (style === this.style) return
+    this.style = style
+    if (!this.shared) this.fabric.map?.dispose()
+    this.fabric.map = this.shared ? this.shared.texture(style) : canopyPrint(style)
+    if (!this.fabric.map) this.fabric.color.set(gear[style][0])
   }
 
   private line(index: number, from: THREE.Vector3, to: THREE.Vector3, slack: number) {
@@ -192,13 +299,12 @@ export class Kite {
   }
 
   update(state: RideState, rider: Rider, size: number) {
-    const axis = this.axis.set(state.kx, state.ky, state.kz).normalize()
-    const bank = state.kiteBank + 0.025 * Math.sin(3.8 * state.time)
-    this.x.set(Math.cos(bank), Math.sin(bank), 0).projectOnPlane(axis).normalize()
-    this.y.crossVectors(axis, this.x)
+    const axis = this.axis
+    kiteAxes(state, axis, this.x, this.y)
+    this.clock.value = state.time
+    this.flutter.value = .009 + .057 * (1 - state.tension)
     this.rig.quaternion.setFromRotationMatrix(this.basis.makeBasis(this.x, this.y, axis))
-    const lineLength = 21 + (size - 9) * 0.42
-    this.rig.position.copy(rider.harness).addScaledVector(axis, lineLength)
+    this.rig.position.copy(rider.harness).addScaledVector(axis, lineLength(size))
     this.rig.scale.setScalar(Math.sqrt(size / 9))
     this.rig.updateMatrixWorld(true)
 

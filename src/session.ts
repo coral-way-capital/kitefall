@@ -93,6 +93,17 @@ export function loadRecords(): Records {
   }
 }
 
+export function saveRecords(records: Records) {
+  saveObject(recordsKey, records)
+}
+
+export function emptyRecords(): Records {
+  return {
+    highest: 0, longest: 0, mostPoints: 0, landed: 0, crashes: 0,
+    bestMove: '', sessions: { free: 0, big: 0, style: 0, cross: 0 }, learned: [],
+  }
+}
+
 export class Session {
   elapsed = 0
   score = 0
@@ -107,7 +118,7 @@ export class Session {
   previousBest: number
   private newRecords: Set<string> = new Set()
 
-  constructor(readonly mode: Mode, readonly records: Records) {
+  constructor(readonly mode: Mode, readonly records: Records, private readonly persistent = true) {
     this.previousBest = records.sessions[mode]
   }
 
@@ -136,7 +147,7 @@ export class Session {
     if (event.type === 'crash') {
       this.crashes++
       records.crashes++
-      saveObject(recordsKey, records)
+      if (this.persistent) saveObject(recordsKey, records)
       return event.reason || 'Try again'
     }
 
@@ -160,7 +171,7 @@ export class Session {
     }
     const note = this.mode === 'cross' ? '' : this.addScore(event)
     if (this.mode !== 'cross') records.sessions[this.mode] = Math.max(records.sessions[this.mode], this.score)
-    saveObject(recordsKey, records)
+    if (this.persistent) saveObject(recordsKey, records)
     return note || [...this.newRecords].at(-1) || ''
   }
 
@@ -169,7 +180,7 @@ export class Session {
     this.spotBest = !spotTime || this.score < spotTime
     if (!this.previousBest || this.score < this.previousBest) {
       this.records.sessions.cross = this.score
-      saveObject(recordsKey, this.records)
+      if (this.persistent) saveObject(recordsKey, this.records)
     }
   }
 
@@ -202,6 +213,9 @@ export class Session {
   }
 }
 
-export function cycleMode(current: Mode, step: number): Mode {
-  return modeKeys[(modeKeys.indexOf(current) + step + modeKeys.length) % modeKeys.length]
+export type MenuMode = Mode | 'online'
+const menuModes: MenuMode[] = [...modeKeys, 'online']
+
+export function cycleMode(current: MenuMode, step: number): MenuMode {
+  return menuModes[(menuModes.indexOf(current) + step + menuModes.length) % menuModes.length]
 }

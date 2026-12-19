@@ -1,4 +1,5 @@
 import type { Landing, RideState, TrickStats } from '../sim'
+import { grabBits, grabKinds, grabNames, links } from './style'
 
 function multiple(count: number, name: string): string {
   if (count === 1) return name
@@ -7,32 +8,86 @@ function multiple(count: number, name: string): string {
   return count + '× ' + name
 }
 
-/** Name the actual combinations instead of concatenating their inputs. */
+function passName(t: TrickStats, five: boolean): string {
+  const frontside = t.passSide === -1
+  if (!t.passRoll) {
+    if (frontside) return five ? 'Frontside 315' : 'Frontside 313'
+    return five ? 'Blind Judge 5' : 'Blind Judge 3'
+  }
+  const name = t.passRoll < 0
+    ? (frontside ? 'Back Mobe' : 'KGB')
+    : (frontside ? (t.slim ? 'Slim Chance' : 'S-Mobe') : 'Front Mobe')
+  return five ? name + ' 5' : name
+}
+
+function loopName(t: TrickStats): string {
+  const regular = t.loops - t.contras - t.sLoops
+  const loops: string[] = []
+  if (regular) loops.push(multiple(regular, t.megaloops === t.loops ? 'Megaloop' : 'Kiteloop'))
+  if (t.contras) loops.push(multiple(t.contras, 'Contra Loop'))
+  if (t.sLoops) loops.push(multiple(t.sLoops, 'S-Loop'))
+  let name = loops.join(' + ')
+  if (t.doobies) name += ' ' + multiple(t.doobies, 'Doobie')
+  if (t.boogies) name += ' ' + multiple(t.boogies, 'Boogie')
+  if (t.lateBackRolls) name += (t.boogies || t.doobies ? ' + ' : ' ') + multiple(t.lateBackRolls, 'Late Back Roll')
+  if (t.lateFrontRolls) name += (t.boogies || t.doobies || t.lateBackRolls ? ' + ' : ' ') + multiple(t.lateFrontRolls, 'Late Front Roll')
+  return name
+}
+
+/** Judge the manoeuvre that actually finished, including the handle-pass
+ * direction and exit stance. Inputs alone never award a trick. */
 export function trickName(t: TrickStats): string {
   const parts: string[] = []
-  if (t.loops) {
-    const loops = multiple(t.loops, t.megaloops === t.loops ? 'Megaloop' : 'Kiteloop')
-    if (t.boogies) parts.push(loops + ' ' + multiple(t.boogies, 'Boogie'))
-    else if (t.lateBackRolls) parts.push(loops + ' ' + multiple(t.lateBackRolls, 'Late Back Roll'))
-    else parts.push(loops)
-    if (t.boogies && t.lateBackRolls) parts.push(multiple(t.lateBackRolls, 'Late Back Roll'))
-  }
+  const f16 = t.unhooked && t.loops === 1 && !t.contras && t.backRolls > 0 && !t.passes && !!(t.links & links.rollLoop)
+  if (t.loops) parts.push(f16 ? 'F-16' : loopName(t))
   const passRoll = t.passes ? t.passRoll : 0
+  let fs = t.frontSpins
+  let bs = t.backSpins
+  let back = t.backRolls - t.lateBackRolls - Number(passRoll < 0) - Number(f16)
+  let front = t.frontRolls - t.boogies - 2 * t.doobies - t.lateFrontRolls - Number(passRoll > 0)
+  let grips = t.grabMask
   if (t.passes) {
-    parts.push(passRoll < 0 ? 'KGB' : passRoll > 0 ? 'S-Mobe' : 'Blind Judge 3')
+    const five = t.passes === 1 && (t.passSide < 0 ? fs : bs) === 1
+    parts.push(passName(t, five))
+    if (five) {
+      if (t.passSide < 0) fs--
+      else bs--
+    }
     if (t.passes > 1) parts.push('Double Pass')
+  } else if (t.unhooked) {
+    if (bs || fs) {
+      if (back > 0) {
+        parts.push(bs ? 'Back to Blind' : 'Roll to Revert')
+        back--
+      } else if (front > 0) {
+        parts.push(bs ? 'S-Bend to Blind' : 'S-Bend to Toeside')
+        front--
+      } else parts.push(bs ? 'Raley to Blind' : 'Krypt')
+      if (bs) bs--
+      else fs--
+    } else if (!front && !back && !f16) {
+      if ((grips & grabBits.method) && (t.links & links.raleyGrab)) {
+        parts.push('Hoochie Glide')
+        grips &= ~grabBits.method
+      } else parts.push('Raley')
+    }
   }
-  const back = t.backRolls - t.lateBackRolls - Number(passRoll < 0)
-  const front = t.frontRolls - t.boogies - Number(passRoll > 0)
-  if (back > 0) parts.push(multiple(back, 'Back Roll'))
+  if (back > 0) parts.push(multiple(back, t.unhooked && !t.passes ? 'Unhooked Back Roll' : 'Back Roll'))
   if (front > 0) parts.push(multiple(front, t.unhooked && !t.passes ? 'S-Bend' : 'Front Roll'))
-  if (t.unhooked && !t.passes && !t.frontRolls && !t.backRolls) parts.push('Raley')
-  if (t.grabbed) parts.push('Tail Grab')
-  if (t.boardRemoved) parts.push('Board Off')
+  if (fs) parts.push('Frontside ' + (fs * 180))
+  if (bs) parts.push('Backside ' + (bs * 180))
+  for (const kind of grabKinds) {
+    if (grips & grabBits[kind]) parts.push(grabNames[kind] + ' Grab')
+  }
+  if (t.oneFooted) parts.push('One Foot')
+  if (t.deadmanHeld) parts.push('Deadman')
+  if (t.supermanHeld) parts.push('Superman')
+  if (t.boardFlips) parts.push(multiple(t.boardFlips, 'Board Flip'))
+  if (t.boardSpins) parts.push(multiple(t.boardSpins, 'Board Spin'))
+  if (t.boardRemoved && !t.supermanHeld && !t.boardFlips && !t.boardSpins) parts.push('Board Off')
   if (t.helis) parts.push(multiple(t.helis, 'Heliloop'))
   return parts.join(' + ') || 'Straight Air'
 }
-
 interface Execution {
   error: string
   launch: number
@@ -54,15 +109,21 @@ function grade(s: RideState, execution: Execution): Landing['quality'] {
  */
 function score(s: RideState, styleTime: number): number {
   const amplitude = s.unhooked ? 110 + 118 * s.peak + 6 * s.speed : 38 * s.peak + 8 * s.airTime
-  const loops = 250 * s.loops + 225 * s.megaloops + 90 * s.helis
+  const loops = 250 * s.loops + 225 * s.megaloops + 90 * s.helis + 135 * s.contras + 240 * s.sLoops
   const rolls = s.frontRolls + s.backRolls
   const rotations = Math.min(rolls, 3) * (s.unhooked ? 242 : 142) + Math.max(0, rolls - 3) * 55
-  const timing = 265 * s.boogies + 180 * s.lateBackRolls
-  const passes = 425 * s.passes + (s.passRoll && s.passes ? 225 : 0)
-  const style = (s.grabbed ? 110 : 0) + (s.boardRemoved ? 270 : 0) + Math.min(2, styleTime) * 52
-  const categories = [loops, rotations, passes, style].filter(points => points > 0).length
-  const difficulty = 1 + Math.max(0, categories - 1) * 0.12
-  return (amplitude + loops + rotations + timing + passes + style) * difficulty
+  const timing = 265 * s.boogies + 395 * s.doobies + 180 * (s.lateBackRolls + s.lateFrontRolls)
+  const passes = 425 * s.passes + (s.passRoll && s.passes ? 225 : 0) + (s.slim && s.passes ? 150 : 0)
+  const halfTurns = s.frontSpins + s.backSpins
+  const spins = s.unhooked ? halfTurns * (s.passes ? 225 : 166) : Math.min(4, halfTurns) * 90 + Math.max(0, halfTurns - 4) * 35
+  const grips = grabKinds.filter(kind => s.grabMask & grabBits[kind]).length
+  const board = (s.boardRemoved ? 270 : 0) + (s.oneFooted ? 185 : 0) + (s.supermanHeld ? 210 : 0) +
+    (s.deadmanHeld ? 225 : 0) + Math.min(450, s.boardFlips * 220 + s.boardSpins * 180)
+  const grabs = Math.min(grips, 2) * 110 + (s.tweaked ? 48 : 0)
+  const style = board + grabs + Math.min(2, styleTime) * 52
+  const categories = [loops, rotations + spins, passes, style].filter(points => points > 0).length
+  const difficulty = 1 + Math.max(0, categories - 1) * 0.12 + (s.links ? 0.045 : 0)
+  return (amplitude + loops + rotations + spins + timing + passes + style) * difficulty
 }
 
 export function judge(s: RideState, execution: Execution): Landing {
@@ -82,16 +143,32 @@ export function judge(s: RideState, execution: Execution): Landing {
     speed: s.speed,
     impact: -s.vy,
     unhooked: s.unhooked,
+    links: s.links,
     loops: s.loops,
     megaloops: s.megaloops,
+    contras: s.contras,
+    sLoops: s.sLoops,
     helis: s.helis,
     backRolls: s.backRolls,
     frontRolls: s.frontRolls,
     boogies: s.boogies,
+    doobies: s.doobies,
     lateBackRolls: s.lateBackRolls,
+    lateFrontRolls: s.lateFrontRolls,
+    backSpins: s.backSpins,
+    frontSpins: s.frontSpins,
     passes: s.passes,
     passRoll: s.passRoll,
+    passSide: s.passSide,
+    slim: s.slim,
     grabbed: s.grabbed,
+    grabMask: s.grabMask,
+    tweaked: s.tweaked,
     boardRemoved: s.boardRemoved,
+    boardSpins: s.boardSpins,
+    boardFlips: s.boardFlips,
+    oneFooted: s.oneFooted,
+    deadmanHeld: s.deadmanHeld,
+    supermanHeld: s.supermanHeld,
   }
 }

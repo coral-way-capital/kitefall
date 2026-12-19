@@ -56,8 +56,8 @@ export function brushGeometry(shore: Shore, spot: Spot) {
   const corners: number[] = []
   const light: number[] = []
   const index: number[] = []
-  const trees = spot === 'lagoon' ? 5100 : 1800
-  const scale = spot === 'lagoon' ? 1 : spot === 'sunset' ? 0.69 : 0.50
+  const trees = spot === 'lagoon' ? 5100 : spot === 'progreso' ? 3200 : 1800
+  const scale = spot === 'lagoon' ? 1 : spot === 'cape' ? 0.50 : 0.69
   for (let i = 0; i < trees; i++) {
     const x = (random() - 0.5) * period
     const depth = (spot === 'lagoon' ? 37 : 52) + 276 * Math.pow(random(), 2.68)

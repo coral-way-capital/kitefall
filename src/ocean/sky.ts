@@ -34,6 +34,7 @@ uniform vec3 uSun;
 uniform float uTime;
 uniform float uTwilight;
 uniform float uStorm;
+uniform float uGulf;
 varying vec3 vDirection;
 varying vec3 vSky;
 
@@ -73,6 +74,25 @@ void main() {
   vec3 vapor = mix(base, top, light * (0.91 - 0.31 * uStorm));
   vapor += corona * (0.04 + 0.19 * forward);
   sky = mix(sky, vapor, cloud * mix(0.87, 0.74, uTwilight));
+
+  if (uGulf > 0.5 && altitude < 0.56) {
+    // Distant cumulus has a common, nearly level condensation base. Two
+    // noise scales sculpt the rising turrets and the sunlit scalloped edge.
+    float az = atan(ray.z, ray.x) * 0.159154943;
+    vec2 bankUV = vec2(az * 2.0 - 0.29, altitude * 0.41 + 0.21) + drift * 0.45;
+    vec4 mass = textureLod(uWeather, bankUV, 0.0);
+    vec4 billow = textureLod(uWeather, bankUV * 3.0 + mass.bb * 0.029, 0.0);
+    float rise = (mass.b - 0.24) * 0.44 + (mass.r - 0.56) * 0.39;
+    float rim = rise + (billow.r - 0.5) * 0.125 + (billow.g - 0.5) * 0.058 - altitude;
+    float baseY = 0.017 + (billow.b - 0.5) * 0.021;
+    float clouds = smoothstep(-0.026, 0.014, rim) * smoothstep(baseY, baseY + 0.033, altitude);
+    clouds *= 1.0 - smoothstep(0.41, 0.55, altitude);
+    float sunlight = clamp(0.25 + 0.39 * smoothstep(0.01, 0.245, altitude)
+      + 0.31 * (1.0 - smoothstep(0.01, 0.082, rim)) + (billow.r - 0.5) * 0.77, 0.0, 1.0);
+    vec3 bank = mix(vec3(0.26, 0.43, 0.63), vec3(1.14, 1.13, 1.10), sunlight);
+    sky = mix(sky, bank, clouds * 0.955);
+    cloud = max(cloud, clouds);
+  }
 
   // A finite solar disc inside the Mie aureole keeps the sun legible even
   // against a pale sky, without requiring a fullscreen bloom pass.

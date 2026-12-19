@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { accent, black, panel, ringIndices, shade, skin, suit, tau } from './forms'
+import { Form, accent, black, panel, ringIndices, shade, skin, suit, tau } from './forms'
 
 type Ring = [station: number, width: number, depth: number, color: number]
 // Each profile is measured along two bones. Station 1 is the knee or elbow.
@@ -30,19 +30,38 @@ const leg: Ring[] = [
   [1.1, .056, .059, black], [1.14, .055, .059, black],
   [1.18, .055, .06, suit], [1.35, .059, .071, suit],
   [1.49, .056, .065, suit], [1.65, .047, .054, suit],
-  [1.75, .043, .048, panel], [1.775, .043, .047, black],
+  [1.68, .046, .052, panel], [1.695, .045, .051, panel],
+  [1.711, .045, .051, suit], [1.745, .043, .048, suit],
+  [1.75, .043, .048, shade], [1.76, .043, .048, shade], [1.775, .043, .047, black],
   [1.78, .04, .044, skin], [1.92, .035, .04, skin], [2.03, .034, .04, skin],
 ]
 const sides = 14
 const cos = Array.from({ length: sides }, (_, i) => Math.cos(tau * i / sides))
 const sin = Array.from({ length: sides }, (_, i) => Math.sin(tau * i / sides))
 
+export const lengths = {
+  arm: [.313, .345],
+  leg: [.444, .439],
+} as const
+
+/** Bind pose of the same suit profiles for skinning multiple racers on the GPU. */
+export function raceLimb(kind: keyof typeof lengths) {
+  const [upper, lower] = lengths[kind]
+  const shape = kind === 'arm' ? arm : leg
+  const form = new Form()
+  const sides = 8
+  let i = 0
+  form.loft(shape.map(([t, x, z]) => [t <= 1 ? t * upper : upper + (t - 1) * lower, x, z]),
+    () => shape[Math.floor(i++ / sides)][3], sides)
+  return form.mesh(kind)
+}
+
 export class Limb {
-  readonly mesh: THREE.Mesh
+  readonly mesh?: THREE.Mesh
   private readonly shape: Ring[]
   private readonly boneA: number
   private readonly boneB: number
-  private readonly vertices: THREE.BufferAttribute
+  private readonly vertices?: THREE.BufferAttribute
   private readonly axis = new THREE.Vector3()
   private readonly bend = new THREE.Vector3()
   private readonly radius = new THREE.Vector3()
@@ -53,11 +72,12 @@ export class Limb {
   private readonly tangent = new THREE.Vector3()
   private readonly depth = new THREE.Vector3()
 
-  constructor(kind: 'arm' | 'leg') {
+  constructor(kind: 'arm' | 'leg', compact = false) {
     const isArm = kind === 'arm'
-    this.boneA = isArm ? .313 : .444
-    this.boneB = isArm ? .345 : .439
+    this.boneA = lengths[kind][0]
+    this.boneB = lengths[kind][1]
     this.shape = isArm ? arm : leg
+    if (compact) return
     const geometry = new THREE.BufferGeometry()
     this.vertices = new THREE.BufferAttribute(new Float32Array(this.shape.length * sides * 3), 3)
       .setUsage(THREE.DynamicDrawUsage)
@@ -99,6 +119,7 @@ export class Limb {
     this.joint.copy(start).addScaledVector(this.axis, mid).addScaledVector(this.bend, flex)
     this.upper.subVectors(this.joint, start).normalize()
     this.lower.subVectors(end, this.joint).normalize()
+    if (!this.vertices || !this.mesh) return
 
     let i = 0
     for (const [t, width, thickness] of this.shape) {
@@ -118,6 +139,21 @@ export class Limb {
     }
     this.vertices.needsUpdate = true
     this.mesh.geometry.computeVertexNormals()
+  }
+
+  /** Compact rigs bend the same two segments in the vertex shader. */
+  matrices(first: THREE.Matrix4, second: THREE.Matrix4, parent: THREE.Matrix4, start: THREE.Vector3) {
+    this.depth.crossVectors(this.radius, this.upper)
+    first.makeBasis(this.radius, this.upper, this.depth).setPosition(start).premultiply(parent)
+    this.center.copy(this.joint).addScaledVector(this.lower, -this.boneA)
+    this.depth.crossVectors(this.radius, this.lower)
+    second.makeBasis(this.radius, this.lower, this.depth).setPosition(this.center).premultiply(parent)
+  }
+
+  wrist(watch: THREE.Mesh, basis: THREE.Matrix4) {
+    this.depth.crossVectors(this.lower, this.radius)
+    watch.position.copy(this.joint).addScaledVector(this.lower, this.boneB * .762)
+    watch.quaternion.setFromRotationMatrix(basis.makeBasis(this.depth, this.lower, this.radius))
   }
 }
 

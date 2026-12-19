@@ -1,5 +1,6 @@
 import { flyKite, KiteLoop } from './sim/kite'
 import { judge, trickName } from './sim/judging'
+import { AirStyle, recordTiming, type BoardKind, type GrabKind } from './sim/style'
 import type { Spot } from './catalog'
 import { kicker } from './ocean/swell'
 
@@ -18,6 +19,7 @@ export interface RideInput {
   edge?: boolean
   loop?: boolean
   roll?: number   // back / front
+  spin?: number   // backside / frontside
   grab?: boolean
   boardOff?: boolean
   unhook?: boolean
@@ -27,17 +29,33 @@ export interface RideInput {
 
 export interface TrickStats {
   unhooked: boolean
+  links: number
   loops: number  // includes megaloops, excludes heliloops
   megaloops: number
+  contras: number
+  sLoops: number
   helis: number
   backRolls: number
   frontRolls: number
   boogies: number       // front rolls inverted through the bottom of a megaloop
+  doobies: number      // two inverted fronts through a single power dive
   lateBackRolls: number // back rolls initiated after a powered loop catches
+  lateFrontRolls: number
+  backSpins: number    // completed 180° turns
+  frontSpins: number
   passes: number
   passRoll: -1 | 0 | 1 // rotation entering the first pass (back, none, front)
+  passSide: -1 | 1     // frontside / backside rotation about the bar
+  slim: boolean
   grabbed: boolean
+  grabMask: number
+  tweaked: boolean
   boardRemoved: boolean
+  boardSpins: number
+  boardFlips: number
+  oneFooted: boolean
+  deadmanHeld: boolean
+  supermanHeld: boolean
 }
 
 /** All fields are primitives so a replay frame is just a shallow copy. */
@@ -68,7 +86,16 @@ export interface RideState extends TrickStats {
   tuck: number
   raley: number
   grab: number
+  grabKind: GrabKind
+  tweak: number
   boardOff: number
+  boardKind: BoardKind
+  boardRotation: number
+  oneFoot: number
+  deadman: number
+  superman: number
+  spinProgress: number
+  spinYaw: number
   passProgress: number
   passYaw: number   // radians
   roll: number      // radians
@@ -124,10 +151,19 @@ function baseHeading(tack: number): number {
   return tack < 0 ? Math.PI : 0
 }
 
+function axis(x = 0): number {
+  return x < -0.4 ? -1 : x > 0.4 ? 1 : 0
+}
+
 const emptyTrick = {
-  peak: 0, airTime: 0, trick: '', loops: 0, megaloops: 0, helis: 0,
-  backRolls: 0, frontRolls: 0, boogies: 0, lateBackRolls: 0,
-  passes: 0, passRoll: 0 as const, grabbed: false, boardRemoved: false,
+  peak: 0, airTime: 0, trick: '', loops: 0, megaloops: 0, helis: 0, links: 0,
+  contras: 0, sLoops: 0, backRolls: 0, frontRolls: 0, boogies: 0, doobies: 0,
+  lateBackRolls: 0, lateFrontRolls: 0, backSpins: 0, frontSpins: 0,
+  passes: 0, passRoll: 0 as const, passSide: 1 as const, slim: false,
+  grabbed: false, grabMask: 0, tweaked: false, boardRemoved: false,
+  boardSpins: 0, boardFlips: 0, oneFooted: false, deadmanHeld: false, supermanHeld: false,
+  grabKind: 'tail' as const, boardKind: 'off' as const,
+  tweak: 0, boardRotation: 0, oneFoot: 0, deadman: 0, superman: 0, spinProgress: 0,
 }
 
 interface Rotation {
@@ -138,20 +174,30 @@ interface Rotation {
   invert: boolean
   invertedTime: number
   megaloop: number
+  double: boolean
+  firstPhase: number
 }
 
 interface Flight {
   launch: number
   ascentTime: number
-  styleTime: number
+  style: AirStyle
   loop?: KiteLoop
   loopQueued: boolean
+  contraQueued: boolean
   catchLift: number
   rotation?: Rotation
   lateUntil: number
   pendingBoogie: boolean
+  pendingDoobie: boolean
   passQueued: boolean
+  passModifier: number
   lastRoll: TrickStats['passRoll']
+  spinQueued: number
+  spinDir: number
+  spinStart: number
+  spinEntry: number
+  spinExit: number
 }
 
 /** Deterministic, fixed-step simulation. Distances are metres, wind blows towards -Z. */
@@ -167,6 +213,7 @@ export class Simulation {
   private startSpeed = 0
   private startTack: 1 | -1 = 1
   private startYaw = 0
+  private startSpin = 0
   private lastTricks: string[] = []
   private flight!: Flight
 
@@ -178,7 +225,7 @@ export class Simulation {
       speed, wind: options.wind, heading: 0, tack: 1,
       kx: 0, ky: 0, kz: 0, kiteAngle: 0, kiteBank: 0,
       tension: 0.65, steer: 0, edge: 0.37, charge: 0, stalling: false, kicker: 0, tuck: 0, raley: 0,
-      grab: 0, boardOff: 0, passProgress: 0, passYaw: 0, roll: 0,
+      grab: 0, boardOff: 0, passProgress: 0, passYaw: 0, roll: 0, spinYaw: 0,
       compression: 0, crash: 0, loopProgress: 0, unhooked: false, combo: 1,
       ...emptyTrick,
     }
@@ -195,7 +242,9 @@ export class Simulation {
     const breeze = 0.52 * Math.sin(0.43 * s.time) + 0.32 * Math.sin(1.17 * s.time)
       + 0.16 * Math.sin(2.67 * s.time)
     s.wind = Math.max(1, wind + gust * breeze)
-    s.steer = damp(s.steer, clamp(input.steer ?? 0, -1, 1), 8.5, dt)
+    const modifier = (s.phase === 'air' || (this.loadTime && !input.edge))
+      && (input.grab || input.boardOff || input.loop || input.pass)
+    s.steer = damp(s.steer, modifier ? 0 : clamp(input.steer ?? 0, -1, 1), 8.5, dt)
     s.compression = approach(s.compression, 0, dt * 2.6)
 
     switch (s.phase) {
@@ -241,6 +290,7 @@ export class Simulation {
       this.transitionTime = 0
       this.startSpeed = s.speed
       this.startYaw = s.heading - baseHeading(s.tack)
+      this.startSpin = s.spinYaw
       this.startTack = s.tack
       this.loadTime = s.charge = 0
       s.kicker = 0
@@ -293,6 +343,7 @@ export class Simulation {
     s.tack = progress < 0.5 ? this.startTack : this.startTack === 1 ? -1 : 1
     const yaw = this.startYaw * (1 - progress) + this.startTack * 0.2 * Math.sin(TAU * progress)
     s.heading = baseHeading(s.tack) + yaw
+    s.spinYaw = this.startSpin * (1 - progress)
     const speed = this.startSpeed * (1 - 0.25 * progress)
     s.vx = this.startTack * Math.cos(yaw) * speed * sweep
     s.vz = -this.startTack * Math.sin(yaw) * speed * sweep - speed * 0.2 * (1 - sweep ** 2)
@@ -337,8 +388,10 @@ export class Simulation {
     this.flight = {
       launch: s.charge * (0.52 + 0.48 * send) * reach,
       ascentTime: 2 * height / s.vy,
-      styleTime: 0, loopQueued: false, catchLift: 0, passQueued: false,
-      lateUntil: 0, pendingBoogie: false, lastRoll: 0,
+      style: new AirStyle(), loopQueued: false, contraQueued: false, catchLift: 0,
+      lateUntil: 0, pendingBoogie: false, pendingDoobie: false,
+      passQueued: false, passModifier: 0, lastRoll: 0,
+      spinQueued: 0, spinDir: 0, spinStart: s.spinYaw, spinEntry: 0, spinExit: 0,
     }
     this.loadTime = 0
     Object.assign(s, emptyTrick)
@@ -357,7 +410,9 @@ export class Simulation {
     const pull = this.flyLoop(dt, input, justLaunched)
     this.rotate(dt, input, justLaunched)
     this.passBar(dt, input, justLaunched)
+    this.spin(dt, input, justLaunched)
     this.style(dt, input)
+    recordTiming(s)
 
     const down = Math.max(0, -s.vy)
     const overhead = Math.max(0, s.ky)
@@ -386,17 +441,26 @@ export class Simulation {
     const s = this.state
     const f = this.flight
     f.catchLift = approach(f.catchLift, 0, dt * 1.8)
-    if (input.loop && (!this.previous.loop || justLaunched)) f.loopQueued = true
+    if (input.loop && (!this.previous.loop || justLaunched)) {
+      const contra = (input.steer ?? 0) < -0.4
+      if (!s.unhooked && contra && f.loop?.reverse(s.loopProgress)) {
+        s.trick = 'S-Loop'
+      } else {
+        f.loopQueued = true
+        f.contraQueued = contra
+      }
+    }
     if (f.loopQueued && !f.loop) {
       f.lateUntil = 0
-      f.loop = new KiteLoop(s, this.options.kiteSize)
+      f.loop = new KiteLoop(s, this.options.kiteSize, f.contraQueued)
       f.loopQueued = false
-      this.events.push({ type: 'loop', name: f.loop.kind })
-      s.trick = f.loop.kind
+      s.trick = f.loop.contra && f.loop.kind !== 'Heliloop' ? 'Contra Loop' : f.loop.kind
+      this.events.push({ type: 'loop', name: s.trick })
     }
     if (!f.loop) {
       const redirect = s.vy < 0 ? smooth((8 - s.y) / 7) : 0
-      this.steerKite(dt, input, s.unhooked ? 40 : 86 - 28 * redirect)
+      const modifier = input.grab || input.boardOff
+      this.steerKite(dt, modifier ? {} : input, s.unhooked ? 40 : 86 - 28 * redirect)
       return 0
     }
     const pull = f.loop.update(s, dt)
@@ -404,14 +468,18 @@ export class Simulation {
       if (f.loop.kind === 'Heliloop') s.helis++
       else {
         s.loops++
+        if (f.loop.reversing) s.sLoops++
+        if (f.loop.contra) s.contras++
         f.lateUntil = s.airTime + 1.15
       }
       if (f.loop.kind === 'Megaloop') {
         s.megaloops++
         if (f.pendingBoogie) s.boogies++
+        if (f.pendingDoobie) s.doobies++
         f.pendingBoogie = false
+        f.pendingDoobie = false
       }
-      f.catchLift = f.loop.kind === 'Heliloop' ? 2.6 : 1.2
+      f.catchLift = f.loop.kind === 'Heliloop' ? 2.6 : f.loop.contra ? 0.76 : 1.2
       f.loop = undefined
       s.loopProgress = 0
       this.completed('catch')
@@ -428,34 +496,62 @@ export class Simulation {
     const timeLeft = (s.vy + Math.sqrt(s.vy ** 2 + 9.8 * s.y)) / 4.9
     const repeat = !s.unhooked && (!this.options.assist || timeLeft > duration + 0.2)
     if (direction && !f.rotation && !s.passProgress && (fresh || repeat)) {
-      const late = !s.unhooked && fresh && direction < 0 && s.airTime <= f.lateUntil
+      const late = !s.unhooked && fresh && s.airTime <= f.lateUntil
       const invert = !s.unhooked && direction > 0 && f.loop?.kind === 'Megaloop'
-      f.rotation = { direction, elapsed: 0, duration, late, invert, invertedTime: 0, megaloop: 0 }
+      f.rotation = { direction, elapsed: 0, duration, late, invert, invertedTime: 0, megaloop: 0,
+        double: false, firstPhase: 0 }
       f.lastRoll = direction < 0 ? -1 : 1
       f.lateUntil = 0
     }
     const turn = f.rotation
     if (!turn) return
     turn.elapsed += dt
+    // Commit to the second inversion by holding front through the first fifth
+    // of the dive. A tap or a front begun later still gives a single boogie.
+    if (turn.invert && !turn.double && turn.elapsed >= 0.24 && direction > 0 &&
+      s.loopProgress > 0 && s.loopProgress < 0.20 && f.loop?.kind === 'Megaloop') {
+      turn.double = true
+      turn.duration = 1.32
+    }
     const fraction = clamp(turn.elapsed / turn.duration)
     // A late back snaps through the first half and opens slowly. On a boogie
     // the rider folds early, holding the board overhead through the pull.
     let phase = fraction
     if (turn.late) phase += 0.56 * fraction * (1 - fraction)
     if (turn.invert) phase += 0.12 * Math.sin(TAU * fraction)
-    s.roll = TAU * (s.frontRolls - s.backRolls + turn.direction * smooth(phase))
+    let turns = smooth(phase)
+    if (turn.double) {
+      const start = 0.24 / 1.08
+      const entry = smooth(start + 0.12 * Math.sin(TAU * start))
+      const t = clamp((turn.elapsed - 0.24) / (turn.duration - 0.24))
+      turns = entry + (2 - entry) * (t + t * t - t ** 3)
+      if (turns < 1 && Math.cos(TAU * turns) < -0.7) turn.firstPhase += dt
+    }
+    if (s.slim && f.rotation?.direction === 1 && !s.frontRolls) {
+      // Keep the first pass centred on the inversion in a Slim Chance.
+      const atStart = smooth(turn.firstPhase / 0.67)
+      turns = atStart + (0.5 - atStart) * smooth((turn.elapsed - turn.firstPhase) / (0.38 - turn.firstPhase))
+        + 0.5 * smooth((turn.elapsed - 0.65) / 0.3)
+    }
+    s.roll = TAU * (s.frontRolls - s.backRolls + turn.direction * turns)
     if (turn.invert && f.loop?.kind === 'Megaloop' && s.kiteAngle < 5 && Math.cos(s.roll) < -0.7) {
       turn.invertedTime += dt
       if (turn.invertedTime >= 0.09) turn.megaloop = s.megaloops + 1
     }
+    if (turn.double && turn.firstPhase > 0.05 && turns > 1 && Math.cos(s.roll) < -0.7 &&
+      f.loop?.kind === 'Megaloop' && s.loopProgress < 0.87) turn.megaloop = s.megaloops + 1
     if (fraction >= 1) {
-      if (turn.direction > 0) s.frontRolls++
+      if (turn.direction > 0) s.frontRolls += turn.double ? 2 : 1
       else s.backRolls++
-      if (turn.late) s.lateBackRolls++
+      if (turn.late && turn.direction < 0) s.lateBackRolls++
+      if (turn.late && turn.direction > 0) s.lateFrontRolls++
       // Either the body or the canopy can finish first. Both must be around
       // before a boogie is credited and the combination appears in the HUD.
       if (turn.megaloop) {
-        if (turn.megaloop <= s.megaloops) s.boogies++
+        if (turn.double) {
+          if (turn.megaloop <= s.megaloops) s.doobies++
+          else f.pendingDoobie = true
+        } else if (turn.megaloop <= s.megaloops) s.boogies++
         else f.pendingBoogie = true
       }
       f.rotation = undefined
@@ -468,20 +564,33 @@ export class Simulation {
     if (!s.unhooked) return
     const f = this.flight
     const transfers = s.passes + Number(s.passProgress > 0)
-    if (input.pass && (!this.previous.pass || justLaunched) && transfers < 2) f.passQueued = true
-    const turnReady = !f.rotation || f.rotation.elapsed > 0.49 * f.rotation.duration
-    const slack = s.airTime > 0.38 * f.ascentTime && s.kiteAngle < 62 && !f.loop
-    if (f.passQueued && slack && turnReady && !s.passProgress) {
+    if (input.pass && (!this.previous.pass || justLaunched) && transfers < 2) {
+      f.passQueued = true
+      f.passModifier = axis(input.steer)
+    }
+    if (f.passQueued && !s.passes && f.passModifier > 0 && !s.slim && !s.frontRolls &&
+        f.rotation?.direction === 1 && f.rotation.elapsed < 0.31) {
+      s.slim = true
+      f.rotation.firstPhase = f.rotation.elapsed
+      f.rotation.duration = 0.95
+    }
+    const turnReady = !f.rotation || f.rotation.elapsed > (s.slim ? 0.36 : 0.49) * f.rotation.duration
+    const slack = s.airTime > 0.38 * f.ascentTime && s.kiteAngle < 62 && (!f.loop || s.loopProgress > 0.8)
+    if (f.passQueued && slack && turnReady && !s.passProgress && !s.spinProgress && !s.grab) {
       // Classify when the transfer actually starts. A buffered pass can enter
       // a roll, but an extra rotation after the pass is a separate move.
-      if (!s.passes) s.passRoll = f.lastRoll
+      if (!s.passes) {
+        s.passRoll = f.lastRoll
+        // S-Mobe naturally passes frontside. Blind Judge and KGB pass backside.
+        s.passSide = f.passModifier > 0 || (!f.passModifier && s.passRoll > 0) ? -1 : 1
+      }
       f.passQueued = false
       s.passProgress = 0.001
     }
     if (!s.passProgress) return
     const duration = s.passes ? 0.43 : 0.56
     s.passProgress = Math.min(1, s.passProgress + dt / duration)
-    s.passYaw = s.tack * TAU * (s.passes + smooth(s.passProgress))
+    s.passYaw = s.tack * s.passSide * TAU * (s.passes + smooth(s.passProgress))
     if (s.passProgress === 1) {
       s.passProgress = 0
       s.passes++
@@ -489,29 +598,58 @@ export class Simulation {
     }
   }
 
+  /** Each tap is one half turn, with held inputs continuing the spin. The
+   * resulting stance is carried into the next reach independently of tack. */
+  private spin(dt: number, input: RideInput, justLaunched: boolean): void {
+    const s = this.state
+    const f = this.flight
+    const direction = axis(input.spin)
+    if (s.backSpins + s.frontSpins >= (s.unhooked ? 1 : 6)) {
+      f.spinQueued = 0
+      return
+    }
+    if (direction && (justLaunched || axis(this.previous.spin) !== direction)) f.spinQueued = direction
+    if (!s.spinProgress && (f.passQueued || s.passProgress)) return
+    const duration = s.unhooked ? 0.35 : 0.48
+    const timeLeft = (s.vy + Math.sqrt(s.vy ** 2 + 9.8 * s.y)) / 4.9
+    if (!s.spinProgress) {
+      const repeat = !this.options.assist || timeLeft > duration + 0.12
+      const next = f.spinQueued || (repeat ? direction : 0)
+      f.spinEntry = next === f.spinDir ? f.spinExit : 0
+      f.spinDir = next
+      if (!f.spinDir) return
+      f.spinQueued = 0
+      f.spinStart = s.spinYaw
+    }
+    s.spinProgress = clamp(s.spinProgress + dt / duration)
+    // Match angular speed at each half-turn boundary while the stick is held.
+    // Isolated taps ease to rest, so a landing at 180° still feels deliberate.
+    const continuous = direction === f.spinDir && !s.unhooked && s.frontSpins + s.backSpins < 5
+    f.spinExit = approach(f.spinExit, continuous ? 1 : 0, dt * 8)
+    const p = s.spinProgress
+    const angle = smooth(p) + p * (1 - p) * ((1 - p) * f.spinEntry - p * f.spinExit)
+    s.spinYaw = f.spinStart - s.tack * Math.PI * f.spinDir * angle
+    if (s.spinProgress === 1) {
+      if (f.spinDir > 0) s.frontSpins++
+      else s.backSpins++
+      s.spinProgress = 0
+      this.completed('roll')
+    }
+  }
+
   private style(dt: number, input: RideInput): void {
     const s = this.state
-    const wantBoard = !s.unhooked && input.boardOff
-    const releaseGrab = this.options.assist && s.vy < 0 && s.y < 1.9
-    const wantGrab = input.grab && !wantBoard && !s.passProgress && !releaseGrab
-    s.boardOff = approach(s.boardOff, wantBoard ? 1 : 0, dt * (wantBoard ? 2.1 : 3.1))
-    s.grab = approach(s.grab, wantGrab ? 1 : 0, dt * 5.5)
-    if (s.grab === 1 && !s.grabbed) {
-      s.grabbed = true
-      this.completed('grab')
-    }
-    if (s.boardOff === 1 && !s.boardRemoved) {
-      s.boardRemoved = true
-      this.completed('boardOff')
-    }
-    if (s.grab === 1 || s.boardOff === 1) this.flight.styleTime += dt
+    const styleInput = this.flight.passQueued && input.grab ? { ...input, grab: false } : input
+    const event = this.flight.style.update(s, dt, styleInput, this.options.assist)
+    if (event) this.completed(event)
     const extend = smooth(s.airTime / 0.23) * smooth(s.y / (s.unhooked ? 1.05 : 3.6))
     const pressure = Math.sin(Math.PI * s.loopProgress) ** 2
     const slack = smooth(s.airTime / 0.22) * smooth(s.y / 0.8) * smooth((68 - s.kiteAngle) / 20)
     const pullIn = smooth(s.passProgress * 2 + s.passes)
     const backRoll = this.flight.rotation?.direction === -1 || s.backRolls > 0
-    s.raley = s.unhooked ? extend * (1 - pullIn) * (backRoll ? 0.24 : 1) : 0
-    s.tension = s.unhooked ? 0.83 - 0.59 * slack : 0.84 + 0.16 * pressure
+    const twist = s.backSpins || s.frontSpins ? 0 : 1 - smooth(s.spinProgress * 1.7)
+    s.raley = s.unhooked ? extend * (1 - pullIn) * (backRoll || s.slim ? 0.24 : 1) * twist : 0
+    s.tension = s.unhooked ? 0.83 - 0.59 * slack * (1 - pressure) : 0.84 + 0.16 * pressure
     const inversion = 0.5 - 0.5 * Math.cos(s.roll)
     s.tuck = extend * (0.48 + 0.34 * inversion + 0.18 * pressure)
   }
@@ -524,9 +662,13 @@ export class Simulation {
   private landingError(alignment: number): string {
     const s = this.state
     const f = this.flight
+    if (f.style.boardLoose) return 'Missed the board catch'
+    if (s.oneFoot > 0.2) return 'Foot out of the strap'
+    if (s.deadman > 0.2) return 'Still inverted'
     if (s.boardOff > 0.20) return 'Board still off'
     if (s.grab > 0.45) return 'Held the grab too long'
     if (s.passProgress || f.passQueued) return 'Missed the handle pass'
+    if (s.spinProgress) return 'Unfinished spin'
     if (f.rotation && f.rotation.elapsed < 0.88 * f.rotation.duration) return 'Under-rotated'
     if (f.loop && s.loopProgress < 0.88) return 'Kite missed the catch'
     if (alignment > 0.87) return 'Caught an edge'
@@ -539,7 +681,7 @@ export class Simulation {
     const alignment = Math.abs(s.heading - baseHeading(s.tack) - track)
     const result = judge(s, {
       error: this.landingError(alignment), launch: this.flight.launch,
-      alignment, styleTime: this.flight.styleTime, lastTricks: this.lastTricks,
+      alignment, styleTime: this.flight.style.heldTime, lastTricks: this.lastTricks,
     })
     this.events.push(result)
     s.trick = result.name
@@ -552,9 +694,13 @@ export class Simulation {
       // Preserve the interrupted pose through impact without unwinding extra turns.
       s.roll = Math.atan2(Math.sin(s.roll), Math.cos(s.roll))
       s.passYaw = Math.atan2(Math.sin(s.passYaw), Math.cos(s.passYaw))
+      s.spinYaw = Math.atan2(Math.sin(s.spinYaw), Math.cos(s.spinYaw))
+      s.boardRotation = Math.atan2(Math.sin(s.boardRotation), Math.cos(s.boardRotation))
       return
     }
     s.roll = s.grab = s.boardOff = s.passProgress = s.passYaw = 0
+    s.boardRotation = s.oneFoot = s.deadman = s.superman = s.tweak = 0
+    s.spinYaw = (Math.round(s.spinYaw / Math.PI) % 2) * Math.PI || 0
     this.lastTricks.unshift(result.name)
     this.lastTricks.length = Math.min(this.lastTricks.length, 3)
     const sketchy = result.quality === 'sketchy'
@@ -573,6 +719,13 @@ export class Simulation {
     s.crash = smooth(this.transitionTime / 0.17) * smooth(left / 0.55)
     s.roll = approach(s.roll, 0, dt * 8)
     s.passYaw = approach(s.passYaw, 0, dt * 8)
+    s.spinYaw = approach(s.spinYaw, 0, dt * 8)
+    s.spinProgress = approach(s.spinProgress, 0, dt * 5)
+    s.boardRotation = approach(s.boardRotation, 0, dt * 8)
+    s.deadman = approach(s.deadman, 0, dt * 2)
+    s.superman = approach(s.superman, 0, dt * 2)
+    s.oneFoot = approach(s.oneFoot, 0, dt * 2)
+    s.tweak = approach(s.tweak, 0, dt * 4)
     s.passProgress = approach(s.passProgress, 0, dt * 5)
     s.boardOff = approach(s.boardOff, 0, dt * 1.5)
     s.grab = approach(s.grab, 0, dt * 4)
